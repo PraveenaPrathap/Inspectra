@@ -1,0 +1,58 @@
+# Root-level ignores for the repository
+
+# macOS
+.DS_Store
+
+# Editor folders
+.vscode/
+.idea/
+
+# Logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+pnpm-debug.log*
+
+# Python artifacts
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+*.Python
+env/
+venv/
+
+# Server virtual environment
+/server/.venv/
+
+# Python caches and tool outputs
+/server/__pycache__/
+/server/*.py[cod]
+/server/.pyo
+/server/.pytest_cache/
+/server/.mypy_cache/
+/server/.env*
+
+# Node / Next.js artifacts in client
+/client/node_modules/
+/client/.next/
+/client/out/
+/client/build/
+/client/.vercel
+/client/.env*
+/client/.DS_Store
+/client/*.log
+
+# Yarn/PNPM files
+/client/.pnp
+/client/.pnp.js
+/client/.pnp.cjs
+/client/.pnp.loader.mjs
+.client/.yarn/*
+!client/.yarn/patches
+!client/.yarn/plugins
+!client/.yarn/releases
+!client/.yarn/versions
+
+# TypeScript build outputs
+*.tsbuildinfo
