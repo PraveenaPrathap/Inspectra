@@ -31,7 +31,7 @@ venv/
 /server/.pyo
 /server/.pytest_cache/
 /server/.mypy_cache/
-/server/.env*
+/server/.env
 
 # Node / Next.js artifacts in client
 /client/node_modules/
