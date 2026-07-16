@@ -23,8 +23,64 @@ class RegisterRequest(BaseModel):
     email: EmailStr
     password: str
 
+    class Config:
+        schema_extra = {
+            "example": {
+                "name": "Alice Example",
+                "email": "alice@example.com",
+                "password": "SuperSecret123"
+            }
+        }
 
-@router.post("/register")
+
+class RegisterResponse(BaseModel):
+    user_id: int
+    name: str
+    email: EmailStr
+    role: str
+
+    class Config:
+        schema_extra = {
+            "example": {
+                "user_id": 1,
+                "name": "Alice Example",
+                "email": "alice@example.com",
+                "role": "developer"
+            }
+        }
+
+
+class LoginResponse(BaseModel):
+    access_token: str
+    token_type: str
+
+    class Config:
+        schema_extra = {
+            "example": {
+                "access_token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
+                "token_type": "bearer"
+            }
+        }
+
+
+class UserResponse(BaseModel):
+    user_id: int
+    name: str
+    email: EmailStr
+    role: str
+
+    class Config:
+        schema_extra = {
+            "example": {
+                "user_id": 1,
+                "name": "Alice Example",
+                "email": "alice@example.com",
+                "role": "developer"
+            }
+        }
+
+
+@router.post("/register", response_model=RegisterResponse)
 def register(request: RegisterRequest, db: Session = Depends(get_db)):
     if get_user_by_email(db, request.email):
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Email already registered")
@@ -32,7 +88,7 @@ def register(request: RegisterRequest, db: Session = Depends(get_db)):
     return {"user_id": user.user_id, "name": user.name, "email": user.email, "role": user.role}
 
 
-@router.post("/login")
+@router.post("/login", response_model=LoginResponse)
 def login(form_data: OAuth2PasswordRequestForm = Depends(), db: Session = Depends(get_db)):
     user = get_user_by_email(db, email=form_data.username)
     if not user or not verify_password(form_data.password, user.password_hash):
@@ -41,6 +97,6 @@ def login(form_data: OAuth2PasswordRequestForm = Depends(), db: Session = Depend
     return {"access_token": access_token, "token_type": "bearer"}
 
 
-@router.get("/me")
+@router.get("/me", response_model=UserResponse)
 def me(current_user: User = Depends(get_current_user)):
     return {"user_id": current_user.user_id, "name": current_user.name, "email": current_user.email, "role": current_user.role}
