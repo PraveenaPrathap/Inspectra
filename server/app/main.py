@@ -3,18 +3,18 @@ from sqlalchemy import text
 from sqlalchemy.exc import OperationalError
 
 from app.database import Base, engine, get_db
-from routes.auth_routes import app as auth_app
-from routes.analysis_routes import app as analysis_app
-from routes.github_routes import app as github_app
-from routes.report_routes import app as report_app
-from routes.repository_routes import app as repository_app
+from routes.auth_routes import router as auth_router
+from routes.analysis_routes import router as analysis_router
+from routes.github_routes import router as github_router
+from routes.report_routes import router as report_router
+from routes.repository_routes import router as repository_router
 
 app = FastAPI(title="Inspectra API")
-app.mount("/auth", auth_app)
-app.mount("/repositories", repository_app)
-app.mount("/github", github_app)
-app.mount("/analysis", analysis_app)
-app.mount("/reports", report_app)
+app.include_router(auth_router, prefix="/auth", tags=["auth"])
+app.include_router(repository_router, prefix="/repositories", tags=["repositories"])
+app.include_router(github_router, prefix="/github", tags=["github"])
+app.include_router(analysis_router, prefix="/analysis", tags=["analysis"])
+app.include_router(report_router, prefix="/reports", tags=["reports"])
 
 
 @app.on_event("startup")

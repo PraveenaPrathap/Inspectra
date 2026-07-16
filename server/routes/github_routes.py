@@ -1,11 +1,11 @@
-from fastapi import Depends, FastAPI, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
 from app.database import get_db
 from app.models import GitHubData, Repository, User
 from services.auth_service import get_current_user
 
-app = FastAPI()
+router = APIRouter()
 
 
 def get_repository(repository_id: int, db: Session) -> Repository:
@@ -15,7 +15,7 @@ def get_repository(repository_id: int, db: Session) -> Repository:
     return repo
 
 
-@app.get("/{repository_id}/details")
+@router.get("/{repository_id}/details")
 def get_repository_details(repository_id: int, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     repo = get_repository(repository_id, db)
     if repo.user_id != current_user.user_id:
@@ -36,7 +36,7 @@ def get_repository_details(repository_id: int, current_user: User = Depends(get_
     }
 
 
-@app.get("/{repository_id}/commits")
+@router.get("/{repository_id}/commits")
 def get_repository_commits(repository_id: int, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     repo = get_repository(repository_id, db)
     if repo.user_id != current_user.user_id:
@@ -45,7 +45,7 @@ def get_repository_commits(repository_id: int, current_user: User = Depends(get_
     return {"commits_data": github_data.commits_data if github_data else []}
 
 
-@app.get("/{repository_id}/contributors")
+@router.get("/{repository_id}/contributors")
 def get_repository_contributors(repository_id: int, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     repo = get_repository(repository_id, db)
     if repo.user_id != current_user.user_id:

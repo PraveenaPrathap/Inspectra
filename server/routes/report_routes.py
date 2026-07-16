@@ -1,11 +1,11 @@
-from fastapi import Depends, FastAPI, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
 from app.database import get_db
 from app.models import Report, Repository, User
 from services.auth_service import get_current_user
 
-app = FastAPI()
+router = APIRouter()
 
 
 def get_repository(repository_id: int, db: Session) -> Repository:
@@ -15,7 +15,7 @@ def get_repository(repository_id: int, db: Session) -> Repository:
     return repo
 
 
-@app.get("/{repository_id}")
+@router.get("/{repository_id}")
 def get_report(repository_id: int, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     repo = get_repository(repository_id, db)
     if repo.user_id != current_user.user_id:

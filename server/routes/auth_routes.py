@@ -1,4 +1,4 @@
-from fastapi import Depends, FastAPI, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy.orm import Session
 
@@ -14,10 +14,10 @@ from services.auth_service import (
     verify_password,
 )
 
-app = FastAPI()
+router = APIRouter()
 
 
-@app.post("/register")
+@router.post("/register")
 def register(form_data: dict, db: Session = Depends(get_db)):
     if get_user_by_email(db, form_data["email"]):
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Email already registered")
@@ -25,7 +25,7 @@ def register(form_data: dict, db: Session = Depends(get_db)):
     return {"user_id": user.user_id, "name": user.name, "email": user.email, "role": user.role}
 
 
-@app.post("/login")
+@router.post("/login")
 def login(form_data: OAuth2PasswordRequestForm = Depends(), db: Session = Depends(get_db)):
     user = get_user_by_email(db, email=form_data.username)
     if not user or not verify_password(form_data.password, user.password_hash):
@@ -34,6 +34,6 @@ def login(form_data: OAuth2PasswordRequestForm = Depends(), db: Session = Depend
     return {"access_token": access_token, "token_type": "bearer"}
 
 
-@app.get("/me")
+@router.get("/me")
 def me(current_user: User = Depends(get_current_user)):
     return {"user_id": current_user.user_id, "name": current_user.name, "email": current_user.email, "role": current_user.role}

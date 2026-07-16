@@ -1,11 +1,11 @@
-from fastapi import Depends, FastAPI, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
 from app.database import get_db
 from app.models import AnalysisResult, GitHubData, Repository, User
 from services.auth_service import get_current_user
 
-app = FastAPI()
+router = APIRouter()
 
 
 def get_repository(repository_id: int, db: Session) -> Repository:
@@ -15,7 +15,7 @@ def get_repository(repository_id: int, db: Session) -> Repository:
     return repo
 
 
-@app.post("/{repository_id}/start")
+@router.post("/{repository_id}/start")
 def start_analysis(repository_id: int, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     repo = get_repository(repository_id, db)
     if repo.user_id != current_user.user_id:
@@ -49,7 +49,7 @@ def start_analysis(repository_id: int, current_user: User = Depends(get_current_
     return {"analysis_id": analysis.analysis_id, "final_score": analysis.final_score, "risk_level": analysis.risk_level}
 
 
-@app.get("/{repository_id}/result")
+@router.get("/{repository_id}/result")
 def get_analysis_result(repository_id: int, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     repo = get_repository(repository_id, db)
     if repo.user_id != current_user.user_id:

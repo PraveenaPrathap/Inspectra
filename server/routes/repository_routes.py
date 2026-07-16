@@ -1,4 +1,4 @@
-from fastapi import Depends, FastAPI, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
@@ -6,14 +6,14 @@ from app.database import get_db
 from app.models import Repository, User
 from services.auth_service import get_current_user
 
-app = FastAPI()
+router = APIRouter()
 
 
 class RepositorySubmitRequest(BaseModel):
     github_url: str
 
 
-@app.post("/submit")
+@router.post("/submit")
 def submit_repository(request: RepositorySubmitRequest, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     if not request.github_url.startswith("https://github.com/"):
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid GitHub URL")
@@ -42,7 +42,7 @@ def submit_repository(request: RepositorySubmitRequest, current_user: User = Dep
     }
 
 
-@app.get("/")
+@router.get("/")
 def list_repositories(current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     repos = db.query(Repository).filter(Repository.user_id == current_user.user_id).all()
     return [
