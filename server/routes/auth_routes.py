@@ -1,5 +1,6 @@
 from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi.security import OAuth2PasswordRequestForm
+from pydantic import BaseModel, EmailStr
 from sqlalchemy.orm import Session
 
 from app.database import get_db
@@ -17,11 +18,17 @@ from services.auth_service import (
 router = APIRouter()
 
 
+class RegisterRequest(BaseModel):
+    name: str
+    email: EmailStr
+    password: str
+
+
 @router.post("/register")
-def register(form_data: dict, db: Session = Depends(get_db)):
-    if get_user_by_email(db, form_data["email"]):
+def register(request: RegisterRequest, db: Session = Depends(get_db)):
+    if get_user_by_email(db, request.email):
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Email already registered")
-    user = create_user(db, name=form_data["name"], email=form_data["email"], password=form_data["password"])
+    user = create_user(db, name=request.name, email=request.email, password=request.password)
     return {"user_id": user.user_id, "name": user.name, "email": user.email, "role": user.role}
 
 
