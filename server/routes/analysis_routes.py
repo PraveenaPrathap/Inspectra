@@ -67,7 +67,10 @@ def start_analysis(repository_id: int, current_user: User = Depends(get_current_
 
     github_data = db.query(GitHubData).filter(GitHubData.repository_id == repository_id).first()
     if not github_data:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="GitHub data not found")
+        github_data = GitHubData(repository_id=repository_id)
+        db.add(github_data)
+        db.commit()
+        db.refresh(github_data)
 
     existing = db.query(AnalysisResult).filter(AnalysisResult.repository_id == repository_id).first()
     if existing:

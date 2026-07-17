@@ -5,7 +5,7 @@ from pydantic import BaseModel, HttpUrl
 from sqlalchemy.orm import Session
 
 from app.database import get_db
-from app.models import Repository, User
+from app.models import GitHubData, Repository, User
 from services.auth_service import get_current_user
 
 router = APIRouter()
@@ -27,8 +27,8 @@ class RepositoryResponse(BaseModel):
     repository_url: str
     repository_name: Optional[str]
     owner_name: Optional[str]
-    language: Optional[str]
-    submitted_date: Optional[str]
+    language: Optional[str] = None
+    submitted_date: Optional[str] = None
 
     class Config:
         schema_extra = {
@@ -45,21 +45,25 @@ class RepositoryResponse(BaseModel):
 
 @router.post("/submit", response_model=RepositoryResponse)
 def submit_repository(request: RepositorySubmitRequest, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
-    if not request.github_url.startswith("https://github.com/"):
+    url = str(request.github_url)
+    if not url.startswith("https://github.com/"):
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid GitHub URL")
 
-    path_parts = request.github_url.removeprefix("https://github.com/").strip("/").split("/")
+    path_parts = url.removeprefix("https://github.com/").strip("/").split("/")
     if len(path_parts) < 2:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="GitHub URL must contain owner and repo")
 
     owner_name, repository_name = path_parts[0], path_parts[1]
     repo = Repository(
         user_id=current_user.user_id,
-        repository_url=request.github_url,
+        repository_url=url,
         repository_name=repository_name,
         owner_name=owner_name,
         language=None,
     )
+
+    # Create a placeholder GitHubData row so analysis can run later.
+    repo.github_data = GitHubData()
 
     db.add(repo)
     db.commit()
@@ -69,6 +73,8 @@ def submit_repository(request: RepositorySubmitRequest, current_user: User = Dep
         "repository_url": repo.repository_url,
         "repository_name": repo.repository_name,
         "owner_name": repo.owner_name,
+        "language": repo.language,
+        "submitted_date": repo.submitted_date.isoformat() if repo.submitted_date else None,
     }
 
 
@@ -82,7 +88,7 @@ def list_repositories(current_user: User = Depends(get_current_user), db: Sessio
             "repository_name": repo.repository_name,
             "owner_name": repo.owner_name,
             "language": repo.language,
-            "submitted_date": repo.submitted_date,
+            "submitted_date": repo.submitted_date.isoformat() if repo.submitted_date else None,
         }
         for repo in repos
     ]
