@@ -1,8 +1,4 @@
-from datetime import datetime
-from typing import Optional
-
 from fastapi import APIRouter, Depends, HTTPException, status
-from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from app.database import get_db
@@ -12,46 +8,6 @@ from services.auth_service import get_current_user
 router = APIRouter()
 
 
-class StartAnalysisResponse(BaseModel):
-    analysis_id: int
-    final_score: float
-    risk_level: str
-
-    class Config:
-        schema_extra = {
-            "example": {
-                "analysis_id": 12,
-                "final_score": 81.67,
-                "risk_level": "Low"
-            }
-        }
-
-
-class AnalysisResultResponse(BaseModel):
-    analysis_id: int
-    repository_id: int
-    contribution_score: Optional[float]
-    code_quality_score: Optional[float]
-    security_score: Optional[float]
-    final_score: Optional[float]
-    risk_level: Optional[str]
-    analyzed_date: Optional[datetime]
-
-    class Config:
-        schema_extra = {
-            "example": {
-                "analysis_id": 12,
-                "repository_id": 4,
-                "contribution_score": 80.0,
-                "code_quality_score": 75.0,
-                "security_score": 90.0,
-                "final_score": 81.67,
-                "risk_level": "Low",
-                "analyzed_date": "2026-07-16T20:00:00Z"
-            }
-        }
-
-
 def get_repository(repository_id: int, db: Session) -> Repository:
     repo = db.query(Repository).filter(Repository.repository_id == repository_id).first()
     if not repo:
@@ -59,7 +15,7 @@ def get_repository(repository_id: int, db: Session) -> Repository:
     return repo
 
 
-@router.post("/{repository_id}/start", response_model=StartAnalysisResponse)
+@router.post("/{repository_id}/start")
 def start_analysis(repository_id: int, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     repo = get_repository(repository_id, db)
     if repo.user_id != current_user.user_id:
@@ -67,10 +23,7 @@ def start_analysis(repository_id: int, current_user: User = Depends(get_current_
 
     github_data = db.query(GitHubData).filter(GitHubData.repository_id == repository_id).first()
     if not github_data:
-        github_data = GitHubData(repository_id=repository_id)
-        db.add(github_data)
-        db.commit()
-        db.refresh(github_data)
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="GitHub data not found")
 
     existing = db.query(AnalysisResult).filter(AnalysisResult.repository_id == repository_id).first()
     if existing:
@@ -96,7 +49,7 @@ def start_analysis(repository_id: int, current_user: User = Depends(get_current_
     return {"analysis_id": analysis.analysis_id, "final_score": analysis.final_score, "risk_level": analysis.risk_level}
 
 
-@router.get("/{repository_id}/result", response_model=AnalysisResultResponse)
+@router.get("/{repository_id}/result")
 def get_analysis_result(repository_id: int, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     repo = get_repository(repository_id, db)
     if repo.user_id != current_user.user_id:

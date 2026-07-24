@@ -1,7 +1,4 @@
-from typing import Optional
-
 from fastapi import APIRouter, Depends, HTTPException, status
-from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from app.database import get_db
@@ -11,26 +8,6 @@ from services.auth_service import get_current_user
 router = APIRouter()
 
 
-class ReportResponse(BaseModel):
-    report_id: int
-    repository_id: int
-    report_title: Optional[str]
-    summary: Optional[str]
-    generated_date: Optional[str]
-
-    class Config:
-        schema_extra = {
-            "example": {
-                "report_id": 7,
-                "repository_id": 4,
-                "report_title": "Inspectra Repository Report",
-                "summary": "The repository is healthy with a low security risk.",
-                "generated_date": "2026-07-16T20:00:00Z"
-            }
-        }
-
-
-
 def get_repository(repository_id: int, db: Session) -> Repository:
     repo = db.query(Repository).filter(Repository.repository_id == repository_id).first()
     if not repo:
@@ -38,7 +15,7 @@ def get_repository(repository_id: int, db: Session) -> Repository:
     return repo
 
 
-@router.get("/{repository_id}", response_model=ReportResponse)
+@router.get("/{repository_id}")
 def get_report(repository_id: int, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     repo = get_repository(repository_id, db)
     if repo.user_id != current_user.user_id:

@@ -4,10 +4,10 @@ from sqlalchemy.exc import OperationalError
 
 from app.database import Base, engine, get_db
 from routes.auth_routes import router as auth_router
-from routes.analysis_routes import router as analysis_router
-from routes.github_routes import router as github_router
-from routes.report_routes import router as report_router
 from routes.repository_routes import router as repository_router
+from routes.github_routes import router as github_router
+from routes.analysis_routes import router as analysis_router
+from routes.report_routes import router as report_router
 
 app = FastAPI(title="Inspectra API")
 app.include_router(auth_router, prefix="/auth", tags=["auth"])
