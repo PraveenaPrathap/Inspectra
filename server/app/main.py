@@ -2,6 +2,7 @@ from fastapi import Depends, FastAPI, HTTPException
 from sqlalchemy import text
 from sqlalchemy.exc import OperationalError
 
+from app.config import get_settings
 from app.database import Base, engine, get_db
 from routes.auth_routes import router as auth_router
 from routes.repository_routes import router as repository_router
@@ -9,7 +10,8 @@ from routes.github_routes import router as github_router
 from routes.analysis_routes import router as analysis_router
 from routes.report_routes import router as report_router
 
-app = FastAPI(title="Inspectra API")
+settings = get_settings()
+app = FastAPI(title=settings.app_name)
 app.include_router(auth_router, prefix="/auth", tags=["auth"])
 app.include_router(repository_router, prefix="/repositories", tags=["repositories"])
 app.include_router(github_router, prefix="/github", tags=["github"])
