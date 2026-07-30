@@ -108,3 +108,30 @@ class PaginationMeta(BaseModel):
 class RepositoryListResponse(BaseModel):
     items: list[RepositoryResponse]
     pagination: PaginationMeta
+
+
+class JobResponse(BaseModel):
+    job_id: UUID
+    job_type: str
+    status: str
+    resource_id: UUID | None
+    progress_percent: int
+    stage: str | None
+    attempt_count: int
+    error_code: str | None
+    error_message: str | None
+    queued_at: datetime
+    started_at: datetime | None
+    finished_at: datetime | None
+
+
+class RepositorySnapshotSummary(BaseModel):
+    snapshot_id: UUID
+    repository_id: UUID
+    commit_sha: str
+    default_branch: str
+    github_repository_id: int
+    collected_at: datetime
+    collector_version: str
+    metadata: dict
+    coverage: dict

@@ -59,12 +59,16 @@ class Settings(BaseSettings):
 
     github_token: SecretStr | None = None
     github_api_url: str = "https://api.github.com"
+    github_api_version: str = "2026-03-10"
     github_request_timeout_seconds: int = Field(default=15, ge=1, le=60)
     github_max_retries: int = Field(default=3, ge=0, le=10)
+    github_max_retry_delay_seconds: int = Field(default=60, ge=1, le=300)
+    github_max_pages: int = Field(default=3, ge=1, le=10)
 
     redis_url: str = "redis://localhost:6379/0"
     celery_broker_url: str | None = None
     celery_result_backend: str | None = None
+    celery_task_always_eager: bool = False
 
     ai_enabled: bool = False
     ai_provider: str | None = None

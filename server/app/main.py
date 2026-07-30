@@ -9,6 +9,7 @@ from app.database import engine, get_db
 from routes.auth_routes import router as auth_router, users_router
 from routes.repository_routes import router as repository_router
 from routes.github_routes import router as github_router
+from routes.job_routes import router as job_router
 from routes.analysis_routes import router as analysis_router
 from routes.report_routes import router as report_router
 
@@ -45,8 +46,13 @@ app.include_router(
 )
 app.include_router(
     github_router,
-    prefix=f"{settings.api_v1_prefix}/github",
+    prefix=f"{settings.api_v1_prefix}/repositories",
     tags=["github"],
+)
+app.include_router(
+    job_router,
+    prefix=f"{settings.api_v1_prefix}/jobs",
+    tags=["jobs"],
 )
 app.include_router(
     analysis_router,

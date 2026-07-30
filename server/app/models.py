@@ -71,7 +71,7 @@ class Repository(Base):
     repository_id = Column(Integer, primary_key=True, index=True)
     public_id = Column(UUID(as_uuid=True), default=uuid.uuid4, unique=True, nullable=False, index=True)
     user_id = Column(Integer, ForeignKey("users.user_id", ondelete="CASCADE"), nullable=False)
-    github_repository_id = Column(BigInteger, unique=True, nullable=True, index=True)
+    github_repository_id = Column(BigInteger, nullable=True, index=True)
     canonical_key = Column(String(300), nullable=True)
     repository_url = Column(Text, nullable=False)
     repository_name = Column(String(150), nullable=True)
