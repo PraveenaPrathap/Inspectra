@@ -34,7 +34,11 @@ def canonicalize_github_url(url: str) -> GitHubRepositoryReference:
         raise InvalidGitHubUrl("GitHub URL must use HTTPS")
     if parsed.hostname is None or parsed.hostname.lower() != "github.com":
         raise InvalidGitHubUrl("Only github.com repository URLs are supported")
-    if parsed.username or parsed.password or parsed.port:
+    try:
+        port = parsed.port
+    except ValueError as exc:
+        raise InvalidGitHubUrl("Invalid GitHub URL port") from exc
+    if parsed.username or parsed.password or port:
         raise InvalidGitHubUrl("GitHub URL cannot contain credentials or a port")
     if parsed.query or parsed.fragment:
         raise InvalidGitHubUrl("GitHub URL cannot contain a query or fragment")

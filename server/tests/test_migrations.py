@@ -51,7 +51,7 @@ def test_downgrade_sql_can_be_generated_without_changing_database():
     output = io.StringIO()
     config = alembic_config(output)
 
-    command.downgrade(config, "20260730_02:base", sql=True)
+    command.downgrade(config, "20260730_03:base", sql=True)
 
     sql = output.getvalue()
     assert "DROP TABLE audit_events" in sql
