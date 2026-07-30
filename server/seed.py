@@ -5,7 +5,7 @@ from app.database import Base, SessionLocal, engine
 from app.models import AnalysisResult, Finding, GitHubData, Report, Repository, User
 
 # Use pbkdf2_sha256 to avoid bcrypt backend compatibility issues in this environment.
-pwd_context = CryptContext(schemes=["pbkdf2_sha256"], deprecated="auto")
+pwd_context = CryptContext(schemes=["argon2"], deprecated="auto")
 
 
 def get_password_hash(password: str) -> str:
@@ -25,7 +25,7 @@ def seed_database() -> None:
             name="Inspectra Admin",
             email="admin@inspectra.local",
             password_hash=get_password_hash("AdminPass123!"),
-            role="admin",
+            role="administrator",
         )
 
         reviewer = User(

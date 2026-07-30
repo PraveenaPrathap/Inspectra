@@ -1,0 +1,110 @@
+from datetime import datetime
+from uuid import UUID
+
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, model_validator
+
+
+class RegisterRequest(BaseModel):
+    name: str = Field(min_length=2, max_length=100)
+    email: EmailStr
+    password: str = Field(min_length=12, max_length=128)
+    password_confirmation: str = Field(min_length=12, max_length=128)
+
+    @model_validator(mode="after")
+    def passwords_match(self):
+        if self.password != self.password_confirmation:
+            raise ValueError("Passwords do not match")
+        return self
+
+
+class RefreshRequest(BaseModel):
+    refresh_token: str | None = None
+
+
+class ProfileUpdateRequest(BaseModel):
+    name: str | None = Field(default=None, min_length=2, max_length=100)
+    github_username: str | None = Field(
+        default=None,
+        min_length=1,
+        max_length=100,
+        pattern=r"^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$",
+    )
+
+
+class PasswordChangeRequest(BaseModel):
+    current_password: str
+    new_password: str = Field(min_length=12, max_length=128)
+    new_password_confirmation: str = Field(min_length=12, max_length=128)
+
+    @model_validator(mode="after")
+    def passwords_match(self):
+        if self.new_password != self.new_password_confirmation:
+            raise ValueError("New passwords do not match")
+        if self.current_password == self.new_password:
+            raise ValueError("New password must be different")
+        return self
+
+
+class UserResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    user_id: UUID
+    name: str
+    email: EmailStr
+    role: str
+    status: str
+    github_username: str | None
+    github_identity_status: str
+    created_at: datetime
+
+
+class TokenResponse(BaseModel):
+    access_token: str
+    token_type: str = "bearer"
+    expires_in: int
+    user: UserResponse
+
+
+class SessionResponse(BaseModel):
+    session_id: UUID
+    created_at: datetime
+    expires_at: datetime
+    last_used_at: datetime | None
+    revoked_at: datetime | None
+    user_agent: str | None
+    ip_address: str | None
+    current: bool
+
+
+class RepositoryCreateRequest(BaseModel):
+    github_url: str = Field(min_length=1, max_length=500)
+
+
+class RepositoryResponse(BaseModel):
+    repository_id: UUID
+    owner_user_id: UUID
+    repository_url: str
+    repository_name: str
+    owner_name: str
+    github_repository_id: int | None
+    visibility: str
+    default_branch: str | None
+    primary_language: str | None
+    status: str
+    last_synchronized_at: datetime | None
+    last_error_code: str | None
+    last_error_message: str | None
+    submitted_at: datetime
+    updated_at: datetime
+
+
+class PaginationMeta(BaseModel):
+    page: int
+    page_size: int
+    total_items: int
+    total_pages: int
+
+
+class RepositoryListResponse(BaseModel):
+    items: list[RepositoryResponse]
+    pagination: PaginationMeta

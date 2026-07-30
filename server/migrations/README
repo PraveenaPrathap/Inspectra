@@ -1,0 +1,9 @@
+Inspectra database migrations
+
+Run from the server directory:
+
+    python -m alembic upgrade head
+    python -m alembic current
+
+Downgrades are for controlled development and recovery testing. Back up a
+database before downgrading because a downgrade can remove newer columns.

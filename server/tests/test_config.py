@@ -44,6 +44,7 @@ def test_production_accepts_explicit_secret_and_rejects_debug():
     settings = make_settings(
         app_environment="production",
         jwt_secret=production_secret,
+        refresh_cookie_secure=True,
     )
     assert settings.app_environment is AppEnvironment.PRODUCTION
 
@@ -51,6 +52,7 @@ def test_production_accepts_explicit_secret_and_rejects_debug():
         make_settings(
             app_environment="production",
             jwt_secret=production_secret,
+            refresh_cookie_secure=True,
             inspectra_debug=True,
         )
 

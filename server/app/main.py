@@ -1,35 +1,63 @@
+from contextlib import asynccontextmanager
+
 from fastapi import Depends, FastAPI, HTTPException
 from sqlalchemy import text
 from sqlalchemy.exc import OperationalError
 
 from app.config import get_settings
-from app.database import Base, engine, get_db
-from routes.auth_routes import router as auth_router
+from app.database import engine, get_db
+from routes.auth_routes import router as auth_router, users_router
 from routes.repository_routes import router as repository_router
 from routes.github_routes import router as github_router
 from routes.analysis_routes import router as analysis_router
 from routes.report_routes import router as report_router
 
 settings = get_settings()
-app = FastAPI(title=settings.app_name)
-app.include_router(auth_router, prefix="/auth", tags=["auth"])
-app.include_router(repository_router, prefix="/repositories", tags=["repositories"])
-app.include_router(github_router, prefix="/github", tags=["github"])
-app.include_router(analysis_router, prefix="/analysis", tags=["analysis"])
-app.include_router(report_router, prefix="/reports", tags=["reports"])
 
 
-@app.on_event("startup")
-def startup_event():
+@asynccontextmanager
+async def lifespan(_: FastAPI):
     try:
-        Base.metadata.create_all(engine)
         with engine.connect() as connection:
             connection.execute(text("SELECT 1"))
     except OperationalError as exc:
         raise RuntimeError(
             "Database connectivity failed. Check DATABASE_URL and database availability."
         ) from exc
+    yield
 
+
+app = FastAPI(title=settings.app_name, lifespan=lifespan)
+app.include_router(
+    auth_router,
+    prefix=f"{settings.api_v1_prefix}/auth",
+    tags=["auth"],
+)
+app.include_router(
+    users_router,
+    prefix=f"{settings.api_v1_prefix}/users",
+    tags=["users"],
+)
+app.include_router(
+    repository_router,
+    prefix=f"{settings.api_v1_prefix}/repositories",
+    tags=["repositories"],
+)
+app.include_router(
+    github_router,
+    prefix=f"{settings.api_v1_prefix}/github",
+    tags=["github"],
+)
+app.include_router(
+    analysis_router,
+    prefix=f"{settings.api_v1_prefix}/analysis",
+    tags=["analysis"],
+)
+app.include_router(
+    report_router,
+    prefix=f"{settings.api_v1_prefix}/reports",
+    tags=["reports"],
+)
 
 @app.get("/health")
 def health_check():
@@ -42,4 +70,7 @@ def db_test(db=Depends(get_db)):
         db.execute(text("SELECT 1"))
         return {"database": "connected"}
     except Exception as exc:
-        raise HTTPException(status_code=500, detail=str(exc))
+        raise HTTPException(
+            status_code=500,
+            detail="Database check failed",
+        ) from exc

@@ -49,8 +49,13 @@ class Settings(BaseSettings):
         validation_alias="JWT_SECRET",
     )
     jwt_algorithm: str = "HS256"
+    jwt_issuer: str = "inspectra-api"
+    jwt_audience: str = "inspectra-client"
     access_token_expire_minutes: int = Field(default=15, ge=5, le=60)
     refresh_token_expire_days: int = Field(default=30, ge=1, le=90)
+    refresh_cookie_name: str = "inspectra_refresh_token"
+    refresh_cookie_secure: bool = False
+    refresh_cookie_samesite: str = "lax"
 
     github_token: SecretStr | None = None
     github_api_url: str = "https://api.github.com"
@@ -87,6 +92,15 @@ class Settings(BaseSettings):
                 )
             if self.inspectra_debug:
                 raise ValueError("INSPECTRA_DEBUG must be false in production")
+            if not self.refresh_cookie_secure:
+                raise ValueError(
+                    "REFRESH_COOKIE_SECURE must be true in production"
+                )
+
+        if self.refresh_cookie_samesite not in {"lax", "strict", "none"}:
+            raise ValueError(
+                "REFRESH_COOKIE_SAMESITE must be lax, strict, or none"
+            )
 
         if self.ai_enabled:
             missing = [
