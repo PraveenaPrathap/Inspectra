@@ -50,7 +50,7 @@ class UserResponse(BaseModel):
 
     user_id: UUID
     name: str
-    email: EmailStr
+    email: str
     role: str
     status: str
     github_username: str | None
