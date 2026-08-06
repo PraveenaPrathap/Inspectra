@@ -1,10 +1,12 @@
 import { FormEvent, useState } from "react";
 import Head from "next/head";
+import { useRouter } from "next/router";
 import { useAuth } from "@/context/AuthContext";
 import { Icon } from "@/components/Icons";
 
 export function AuthScreen() {
   const { login, register } = useAuth();
+  const router = useRouter();
   const [mode, setMode] = useState<"login" | "register">("login");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -17,13 +19,22 @@ export function AuthScreen() {
     try {
       const email = String(form.get("email"));
       const password = String(form.get("password"));
-      if (mode === "login") await login(email, password);
-      else await register({
-        name: String(form.get("name")),
-        email,
-        password,
-        password_confirmation: String(form.get("password_confirmation")),
-      });
+      if (mode === "login") {
+        await login(email, password);
+      } else {
+        const passwordConfirmation = String(form.get("password_confirmation"));
+        if (password !== passwordConfirmation) {
+          throw new Error("Passwords do not match");
+        }
+        await register({
+          name: String(form.get("name")),
+          email,
+          password,
+          password_confirmation: passwordConfirmation,
+        });
+      }
+      // Navigate to home which will render the role dashboard
+      router.push("/");
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Unable to continue");
     } finally {
