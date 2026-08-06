@@ -1,0 +1,275 @@
+import Head from "next/head";
+import { useEffect, useMemo, useState } from "react";
+import { Icon } from "@/components/Icons";
+import { useAuth } from "@/context/AuthContext";
+import { apiRequest } from "@/lib/api";
+import type { Repository } from "@/lib/types";
+import { Dashboard as DeveloperDashboard } from "@/components/Dashboard";
+
+function DashboardCard({ title, value, note }: { title: string; value: string; note: string }) {
+  return (
+    <article className="summary-card">
+      <p className="summary-label">{title}</p>
+      <strong>{value}</strong>
+      <small>{note}</small>
+    </article>
+  );
+}
+
+function RoleBanner({ role }: { role: string }) {
+  const copy =
+    role === "reviewer"
+      ? "Review candidate repositories, verify evidence, and approve results."
+      : "Monitor repository intake, background jobs, and system health across Inspectra.";
+
+  return (
+    <section className="hero-panel">
+      <div>
+        <p className="eyebrow">Role workspace</p>
+        <h1>{role === "reviewer" ? "Reviewer dashboard" : "Administrator dashboard"}</h1>
+        <p className="subtle">{copy}</p>
+      </div>
+      <div className="hero-icon">
+        <Icon name={role === "reviewer" ? "shield" : "code"} size={36} />
+      </div>
+    </section>
+  );
+}
+
+function RepositoryList({ title, repositories }: { title: string; repositories: Repository[] }) {
+  return (
+    <section className="panel">
+      <div className="panel-header">
+        <div>
+          <h2>{title}</h2>
+          <p className="subtle">Most recent repositories in your workspace.</p>
+        </div>
+      </div>
+      <div className="repo-table">
+        {repositories.map((repo) => (
+          <div key={repo.repository_id} className="repo-row">
+            <span className="repo-main">
+              <span className="repo-icon"><Icon name="repository" size={18} /></span>
+              <span>
+                <strong>{repo.owner_name}/{repo.repository_name}</strong>
+                <small>{repo.status} · {repo.primary_language ?? "Pending"}</small>
+              </span>
+            </span>
+            <span className={`status ${["ready", "completed"].includes(repo.status) ? "positive" : ["collecting", "queued", "running", "analyzing"].includes(repo.status) ? "active" : repo.status.includes("failed") ? "negative" : "neutral"}`}>
+              {repo.status}
+            </span>
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+function emptyState(role: string) {
+  return (
+    <div className="empty-state">
+      <div className="empty-icon"><Icon name="repository" size={28} /></div>
+      <h3>No repositories available</h3>
+      <p>{role === "reviewer" ? "A reviewer sees submissions once developers add repositories." : "The admin workspace will show repository and job status once data exists."}</p>
+    </div>
+  );
+}
+
+function useRepositorySummary(accessToken: string | null) {
+  const [repositories, setRepositories] = useState<Repository[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("\n");
+
+  useEffect(() => {
+    if (!accessToken) return;
+    let active = true;
+
+    (async () => {
+      try {
+        const result = await apiRequest<{ items: Repository[] }>('/repositories?page_size=100&sort=updated_at&order=desc', {}, accessToken);
+        if (active) {
+          setRepositories(result.items);
+        }
+      } catch (caught) {
+        if (active) setError(caught instanceof Error ? caught.message : "Unable to load repositories");
+      } finally {
+        if (active) setLoading(false);
+      }
+    })();
+
+    return () => {
+      active = false;
+    };
+  }, [accessToken]);
+
+  return { repositories, loading, error };
+}
+
+function ReviewerDashboard() {
+  const { accessToken } = useAuth();
+  const { repositories, loading, error } = useRepositorySummary(accessToken);
+
+  const summary = useMemo(() => {
+    const pending = repositories.filter((repo) => ["submitted", "collecting", "analyzing"].includes(repo.status)).length;
+    const ready = repositories.filter((repo) => ["ready", "completed"].includes(repo.status)).length;
+    const failed = repositories.filter((repo) => repo.status.includes("failed")).length;
+    return { total: repositories.length, pending, ready, failed };
+  }, [repositories]);
+
+  return (
+    <>
+      <Head>
+        <title>Reviewer | Inspectra</title>
+      </Head>
+      <div className="app-shell reviewer-shell">
+        <aside className="sidebar">
+          <div className="brand">
+            <span className="brand-mark"><Icon name="shield" size={22} /></span>
+            <span>Inspectra Review</span>
+          </div>
+          <nav>
+            <p>HR workspace</p>
+            <button className="active"><Icon name="check" />Reports</button>
+            <button><Icon name="users" />Candidates</button>
+            <button><Icon name="activity" />Review queue</button>
+            <button><Icon name="branch" />History</button>
+          </nav>
+          <div className="sidebar-note">
+            <Icon name="check" size={17} />
+            <p><strong>Review only</strong>Inspect evidence and scorecards without changing repository data.</p>
+          </div>
+        </aside>
+        <main className="workspace">
+          <RoleBanner role="reviewer" />
+          <section className="summary-grid">
+            <DashboardCard title="Submitted candidates" value={String(summary.total)} note="Repositories available for review" />
+            <DashboardCard title="Pending evidence" value={String(summary.pending)} note="Needs collection or analysis" />
+            <DashboardCard title="Ready for review" value={String(summary.ready)} note="Evidence available" />
+            <DashboardCard title="Failed items" value={String(summary.failed)} note="Needs troubleshooting" />
+          </section>
+          <section className="panel">
+            <div className="panel-header">
+              <div>
+                <h2>Reviewer actions</h2>
+                <p className="subtle">Inspect evidence, complete assessments, and move candidates through validation.</p>
+              </div>
+            </div>
+            <div className="panel-grid">
+              <article>
+                <h3>Evaluate evidence</h3>
+                <p>Open candidate repositories and review the collected commit history, branches, pull requests, and README.</p>
+              </article>
+              <article>
+                <h3>Approve submissions</h3>
+                <p>Mark repository evidence as review-ready, request changes, or flag issues for further verification.</p>
+              </article>
+              <article>
+                <h3>Track status</h3>
+                <p>Monitor pending, ready, and failed repository collections so no candidate submission is overlooked.</p>
+              </article>
+            </div>
+          </section>
+          {loading ? (
+            <div className="loading-card"><span className="spinner" />Loading repository list…</div>
+          ) : error ? (
+            <div className="alert error">{error}</div>
+          ) : repositories.length > 0 ? (
+            <RepositoryList title="Assigned repositories" repositories={repositories.slice(0, 6)} />
+          ) : (
+            emptyState("reviewer")
+          )}
+        </main>
+      </div>
+    </>
+  );
+}
+
+function AdministratorDashboard() {
+  const { accessToken } = useAuth();
+  const { repositories, loading, error } = useRepositorySummary(accessToken);
+
+  const summary = useMemo(() => {
+    const collecting = repositories.filter((repo) => ["submitted", "collecting", "analyzing"].includes(repo.status)).length;
+    const completed = repositories.filter((repo) => ["ready", "completed"].includes(repo.status)).length;
+    const failed = repositories.filter((repo) => repo.status.includes("failed")).length;
+    return { total: repositories.length, collecting, completed, failed };
+  }, [repositories]);
+
+  return (
+    <>
+      <Head>
+        <title>Admin | Inspectra</title>
+      </Head>
+      <div className="app-shell admin-shell">
+        <aside className="sidebar">
+          <div className="brand">
+            <span className="brand-mark"><Icon name="shield" size={22} /></span>
+            <span>Inspectra Admin</span>
+          </div>
+          <nav>
+            <p>Administrator tools</p>
+            <button className="active"><Icon name="users" />Overview</button>
+            <button><Icon name="shield" />Roles</button>
+            <button><Icon name="repository" />Repositories</button>
+            <button><Icon name="activity" />Jobs</button>
+            <button><Icon name="check" />Reports</button>
+            <button><Icon name="code" />Audit logs</button>
+          </nav>
+          <div className="sidebar-note">
+            <Icon name="check" size={17} />
+            <p><strong>System oversight</strong>Monitor intake, collection progress, and repository status across Inspectra.</p>
+          </div>
+        </aside>
+        <main className="workspace">
+          <RoleBanner role="administrator" />
+          <section className="summary-grid">
+            <DashboardCard title="Repository intake" value={String(summary.total)} note="All submissions" />
+            <DashboardCard title="In progress" value={String(summary.collecting)} note="Waiting for collection" />
+            <DashboardCard title="Ready evidence" value={String(summary.completed)} note="Available for review" />
+            <DashboardCard title="Failed collections" value={String(summary.failed)} note="Needs attention" />
+          </section>
+          <section className="panel">
+            <div className="panel-header">
+              <div>
+                <h2>Administrator actions</h2>
+                <p className="subtle">Manage intake and keep track of repository health across the platform.</p>
+              </div>
+            </div>
+            <div className="panel-grid">
+              <article>
+                <h3>Monitor ingestion</h3>
+                <p>Track repository submissions and ensure collection workers are processing items correctly.</p>
+              </article>
+              <article>
+                <h3>Review jobs</h3>
+                <p>Focus on active or failed synchronizations to keep evidence delivery fast and reliable.</p>
+              </article>
+              <article>
+                <h3>Maintain compliance</h3>
+                <p>Verify that only authorized users can access role-based dashboards and system resources.</p>
+              </article>
+            </div>
+          </section>
+          {loading ? (
+            <div className="loading-card"><span className="spinner" />Loading repository data…</div>
+          ) : error ? (
+            <div className="alert error">{error}</div>
+          ) : repositories.length > 0 ? (
+            <RepositoryList title="Latest repository intake" repositories={repositories.slice(0, 6)} />
+          ) : (
+            emptyState("administrator")
+          )}
+        </main>
+      </div>
+    </>
+  );
+}
+
+export function RoleBasedDashboard() {
+  const { user } = useAuth();
+
+  if (!user) return null;
+  if (user.role === "reviewer") return <ReviewerDashboard />;
+  if (user.role === "administrator") return <AdministratorDashboard />;
+  return <DeveloperDashboard />;
+}
