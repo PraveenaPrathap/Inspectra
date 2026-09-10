@@ -1,6 +1,8 @@
 import { apiRequest, loginRequest } from "@/lib/api";
 import type { TokenResponse, User } from "@/lib/types";
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import { useRouter } from "next/router";
+import { useToast } from "@/context/ToastContext";
 
 type Registration = {
   name: string;
@@ -29,6 +31,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setAccessToken(response.access_token);
     setUser(response.user);
   }, []);
+  const router = useRouter();
+  const toast = useToast();
 
   useEffect(() => {
     apiRequest<TokenResponse>("/auth/refresh", { method: "POST", body: JSON.stringify({}) })
@@ -36,8 +40,45 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       .catch(() => {
         setAccessToken(null);
         setUser(null);
+        try {
+          if (router.asPath !== "/") {
+            router.push("/");
+          }
+        } catch {}
       })
       .finally(() => setLoading(false));
+  }, [acceptSession, router.asPath]);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const lost = () => {
+      setAccessToken(null);
+      setUser(null);
+      try {
+        toast.show("Session expired — please sign in again");
+      } catch {}
+      try {
+        if (router.asPath !== "/") {
+          router.push("/");
+        }
+      } catch {}
+    };
+    window.addEventListener("inspectra:session-lost", lost);
+    return () => window.removeEventListener("inspectra:session-lost", lost);
+  }, [router.asPath, router, toast]);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const handler = (e: Event) => {
+      try {
+        const payload = (e as CustomEvent<TokenResponse>).detail as TokenResponse;
+        if (payload) acceptSession(payload);
+      } catch {
+        // ignore malformed events
+      }
+    };
+    window.addEventListener("inspectra:session", handler as EventListener);
+    return () => window.removeEventListener("inspectra:session", handler as EventListener);
   }, [acceptSession]);
 
   const value = useMemo<AuthValue>(() => ({
