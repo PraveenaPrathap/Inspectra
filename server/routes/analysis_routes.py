@@ -7,6 +7,7 @@ from app.database import get_db
 from app.models import AnalysisResult, GitHubData, User
 from services.auth_service import get_current_user
 from services.authorization_service import get_authorized_repository
+from services.contribution_service import evaluate_contribution
 
 router = APIRouter()
 
@@ -15,15 +16,25 @@ router = APIRouter()
 def start_analysis(repository_id: UUID, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     repo = get_authorized_repository(repository_id, current_user, db)
 
-    github_data = db.query(GitHubData).filter(GitHubData.repository_id == repo.repository_id).first()
-    if not github_data:
+    snapshot = repo.latest_snapshot
+    github_data = None
+    if snapshot is None:
+        github_data = (
+            db.query(GitHubData)
+            .filter(GitHubData.repository_id == repo.repository_id)
+            .first()
+        )
+    if snapshot is None and github_data is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="GitHub data not found")
 
     existing = db.query(AnalysisResult).filter(AnalysisResult.repository_id == repo.repository_id).first()
     if existing:
         return {"message": "Analysis already completed", "analysis_id": existing.analysis_id}
 
-    contribution_score = min(100.0, github_data.total_commits * 2.0)
+    # Prefer the immutable snapshot produced by synchronization. GitHubData is
+    # retained as a compatibility fallback for records collected before snapshots.
+    contribution = evaluate_contribution(snapshot or github_data)
+    contribution_score = contribution["score"]
     code_quality_score = 75.0 if github_data.readme_content else 60.0
     security_score = 90.0
     final_score = round((contribution_score + code_quality_score + security_score) / 3.0, 2)
@@ -40,7 +51,12 @@ def start_analysis(repository_id: UUID, current_user: User = Depends(get_current
     db.add(analysis)
     db.commit()
     db.refresh(analysis)
-    return {"analysis_id": analysis.analysis_id, "final_score": analysis.final_score, "risk_level": analysis.risk_level}
+    return {
+        "analysis_id": analysis.analysis_id,
+        "final_score": analysis.final_score,
+        "risk_level": analysis.risk_level,
+        "contribution": contribution,
+    }
 
 
 @router.get("/{repository_id}/result")

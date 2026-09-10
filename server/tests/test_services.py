@@ -21,10 +21,61 @@ class ServiceLayerTests(unittest.TestCase):
         self.assertIn("score", result)
 
     def test_evaluate_contribution(self):
-        github_data = SimpleNamespace(total_commits=40, total_contributors=3)
+        github_data = SimpleNamespace(
+            commits=[
+                {
+                    "message": "Add authentication endpoint",
+                    "authored_at": "2026-07-01T10:00:00Z",
+                    "author_login": "octo",
+                    "parent_shas": ["a"],
+                },
+                {
+                    "message": "Add repository validation",
+                    "authored_at": "2026-07-08T10:00:00Z",
+                    "author_login": "octo",
+                    "parent_shas": ["b"],
+                },
+                {
+                    "message": "Document repository workflow",
+                    "authored_at": "2026-07-15T10:00:00Z",
+                    "author_login": "octo",
+                    "parent_shas": ["c"],
+                },
+            ],
+            contributors=[{"login": "octo"}, {"login": "reviewer"}],
+            branches=[{"name": "main"}, {"name": "feature/auth"}],
+            pull_requests=[{"merged_at": "2026-07-16T10:00:00Z"}],
+            coverage={},
+        )
         result = evaluate_contribution(github_data)
-        self.assertGreaterEqual(result["score"], 70)
+        self.assertGreaterEqual(result["score"], 50)
         self.assertIn("level", result)
+        self.assertEqual(result["metrics"]["active_days"], 3)
+
+    def test_evaluate_contribution_flags_concentrated_generic_activity(self):
+        github_data = SimpleNamespace(
+            commits=[
+                {
+                    "message": "update",
+                    "authored_at": "2026-07-30T10:00:00Z",
+                    "parent_shas": ["a"],
+                }
+                for _ in range(5)
+            ],
+            contributors=[],
+            branches=[{"name": "main"}],
+            pull_requests=[],
+            coverage={"commits_truncated": True},
+        )
+        result = evaluate_contribution(github_data)
+
+        titles = {finding["title"] for finding in result["findings"]}
+        self.assertIn("Commits concentrated on one day", titles)
+        self.assertIn("Many commit messages are not descriptive", titles)
+        self.assertIn(
+            "Commit collection reached the configured page limit.",
+            result["limitations"],
+        )
 
     def test_parse_github_url(self):
         owner, repo = parse_github_url("https://github.com/octo/repo")
