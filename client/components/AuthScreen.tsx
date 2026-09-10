@@ -1,8 +1,15 @@
-import { FormEvent, useState } from "react";
+import { FormEvent, useMemo, useState } from "react";
 import Head from "next/head";
 import { useRouter } from "next/router";
 import { useAuth } from "@/context/AuthContext";
 import { Icon } from "@/components/Icons";
+
+const initialState = {
+  name: "",
+  email: "",
+  password: "",
+  passwordConfirmation: "",
+};
 
 export function AuthScreen() {
   const { login, register } = useAuth();
@@ -10,30 +17,75 @@ export function AuthScreen() {
   const [mode, setMode] = useState<"login" | "register">("login");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [formState, setFormState] = useState(initialState);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+
+  const showPasswordConfirmation = mode === "register";
+  const formIsValid = useMemo(() => {
+    if (!formState.email || !formState.password) return false;
+    if (showPasswordConfirmation) {
+      if (!formState.name || !formState.passwordConfirmation) return false;
+      if (formState.password !== formState.passwordConfirmation) return false;
+      if (formState.password.length < 12) return false;
+    }
+    return true;
+  }, [formState, showPasswordConfirmation]);
+
+  function resetForm(nextMode: "login" | "register") {
+    setMode(nextMode);
+    setError("");
+    setFieldErrors({});
+    setFormState(initialState);
+  }
+
+  function handleChange(event: React.ChangeEvent<HTMLInputElement>) {
+    const { name, value } = event.target;
+    setFormState((current) => ({ ...current, [name]: value }));
+    setFieldErrors((current) => ({ ...current, [name]: "" }));
+    setError("");
+  }
+
+  function validateFields() {
+    const errors: Record<string, string> = {};
+    if (!formState.email.trim()) {
+      errors.email = "Email is required.";
+    }
+    if (!formState.password) {
+      errors.password = "Password is required.";
+    } else if (mode === "register" && formState.password.length < 12) {
+      errors.password = "Password must be at least 12 characters.";
+    }
+    if (mode === "register") {
+      if (!formState.name.trim()) {
+        errors.name = "Full name is required.";
+      }
+      if (!formState.passwordConfirmation) {
+        errors.passwordConfirmation = "Please confirm your password.";
+      } else if (formState.password !== formState.passwordConfirmation) {
+        errors.passwordConfirmation = "Passwords do not match.";
+      }
+    }
+    setFieldErrors(errors);
+    return Object.keys(errors).length === 0;
+  }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (!validateFields()) return;
     setBusy(true);
     setError("");
-    const form = new FormData(event.currentTarget);
+
     try {
-      const email = String(form.get("email"));
-      const password = String(form.get("password"));
       if (mode === "login") {
-        await login(email, password);
+        await login(formState.email, formState.password);
       } else {
-        const passwordConfirmation = String(form.get("password_confirmation"));
-        if (password !== passwordConfirmation) {
-          throw new Error("Passwords do not match");
-        }
         await register({
-          name: String(form.get("name")),
-          email,
-          password,
-          password_confirmation: passwordConfirmation,
+          name: formState.name,
+          email: formState.email,
+          password: formState.password,
+          password_confirmation: formState.passwordConfirmation,
         });
       }
-      // Navigate to home which will render the role dashboard
       router.push("/");
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Unable to continue");
@@ -44,7 +96,7 @@ export function AuthScreen() {
 
   return (
     <>
-      <Head><title>Sign in | Inspectra</title></Head>
+      <Head><title>{mode === "login" ? "Sign in" : "Register"} | Inspectra</title></Head>
       <main className="auth-page">
         <section className="auth-story">
           <div className="brand brand-light"><span className="brand-mark"><Icon name="shield" size={24} /></span><span>Inspectra</span></div>
@@ -66,17 +118,38 @@ export function AuthScreen() {
             <h2>{mode === "login" ? "Welcome back" : "Create your account"}</h2>
             <p className="subtle">{mode === "login" ? "Continue to your repository verification workspace." : "Start collecting verifiable repository evidence."}</p>
             <div className="auth-tabs" role="tablist">
-              <button className={mode === "login" ? "active" : ""} onClick={() => { setMode("login"); setError(""); }}>Sign in</button>
-              <button className={mode === "register" ? "active" : ""} onClick={() => { setMode("register"); setError(""); }}>Register</button>
+              <button type="button" className={mode === "login" ? "active" : ""} onClick={() => resetForm("login")} role="tab" aria-selected={mode === "login"} aria-controls="auth-form">Sign in</button>
+              <button type="button" className={mode === "register" ? "active" : ""} onClick={() => resetForm("register")} role="tab" aria-selected={mode === "register"} aria-controls="auth-form">Register</button>
             </div>
-            <form onSubmit={submit} className="stack-form">
-              {mode === "register" && <label>Full name<input name="name" minLength={2} maxLength={100} placeholder="Your name" required /></label>}
-              <label>Email address<input type="email" name="email" placeholder="you@example.com" autoComplete="email" required /></label>
-              <label>Password<input type="password" name="password" minLength={12} maxLength={128} placeholder="At least 12 characters" autoComplete={mode === "login" ? "current-password" : "new-password"} required /></label>
-              {mode === "register" && <label>Confirm password<input type="password" name="password_confirmation" minLength={12} maxLength={128} placeholder="Repeat your password" autoComplete="new-password" required /></label>}
-              {error && <div className="alert error" role="alert">{error}</div>}
-              <button className="primary-button full" disabled={busy}>{busy ? "Please wait…" : mode === "login" ? "Sign in to Inspectra" : "Create account"}<Icon name="arrow" size={18} /></button>
+            <form id="auth-form" onSubmit={submit} className="stack-form" noValidate>
+              {mode === "register" && (
+                <label htmlFor="name">Full name
+                  <input id="name" name="name" value={formState.name} onChange={handleChange} minLength={2} maxLength={100} placeholder="Your name" autoComplete="name" required aria-required="true" aria-invalid={!!fieldErrors.name} aria-describedby={fieldErrors.name ? "name-error" : undefined} />
+                  {fieldErrors.name && <span className="field-error" id="name-error">{fieldErrors.name}</span>}
+                </label>
+              )}
+              <label htmlFor="email">Email address
+                <input id="email" type="email" name="email" value={formState.email} onChange={handleChange} placeholder="you@example.com" autoComplete="email" required aria-required="true" aria-invalid={!!fieldErrors.email} aria-describedby={fieldErrors.email ? "email-error" : undefined} />
+                {fieldErrors.email && <span className="field-error" id="email-error">{fieldErrors.email}</span>}
+              </label>
+              <label htmlFor="password">Password
+                <input id="password" type="password" name="password" value={formState.password} onChange={handleChange} minLength={12} maxLength={128} placeholder="At least 12 characters" autoComplete={mode === "login" ? "current-password" : "new-password"} required aria-required="true" aria-invalid={!!fieldErrors.password} aria-describedby={fieldErrors.password ? "password-error" : "password-help"} />
+                <span className="helper-text" id="password-help">Use 12 or more characters for a stronger password.</span>
+                {fieldErrors.password && <span className="field-error" id="password-error">{fieldErrors.password}</span>}
+              </label>
+              {showPasswordConfirmation && (
+                <label htmlFor="password_confirmation">Confirm password
+                  <input id="password_confirmation" type="password" name="passwordConfirmation" value={formState.passwordConfirmation} onChange={handleChange} minLength={12} maxLength={128} placeholder="Repeat your password" autoComplete="new-password" required aria-required="true" aria-invalid={!!fieldErrors.passwordConfirmation} aria-describedby={fieldErrors.passwordConfirmation ? "password_confirmation-error" : undefined} />
+                  {fieldErrors.passwordConfirmation && <span className="field-error" id="password_confirmation-error">{fieldErrors.passwordConfirmation}</span>}
+                </label>
+              )}
+              {error && <div className="alert error" role="alert" aria-live="assertive">{error}</div>}
+              <button className="primary-button full" disabled={busy || !formIsValid} type="submit">
+                {busy ? "Please wait…" : mode === "login" ? "Sign in to Inspectra" : "Create account"}
+                <Icon name="arrow" size={18} />
+              </button>
             </form>
+            {mode === "register" && <p className="subtle" style={{ marginTop: 12 }}>We will never share your email without your permission.</p>}
           </div>
         </section>
       </main>
