@@ -5,10 +5,32 @@ import time
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from typing import Any, Callable
+from urllib.parse import quote
 
 import httpx
 
 from app.config import Settings, get_settings
+
+
+SOURCE_FILE_EXTENSIONS = {
+    ".py": "Python",
+    ".js": "JavaScript",
+    ".jsx": "JavaScript",
+    ".ts": "TypeScript",
+    ".tsx": "TypeScript",
+    ".java": "Java",
+}
+EXCLUDED_SOURCE_DIRECTORIES = {
+    ".git",
+    ".next",
+    "build",
+    "coverage",
+    "dist",
+    "node_modules",
+    "vendor",
+    "venv",
+    ".venv",
+}
 
 
 class GitHubClientError(RuntimeError):
@@ -65,6 +87,7 @@ class CollectedRepository:
     reviews: list[dict[str, Any]]
     workflows: list[dict[str, Any]]
     file_tree: dict[str, Any]
+    source_files: list[dict[str, str]]
     readme_text: str | None
     coverage: dict[str, Any]
 
@@ -224,6 +247,83 @@ class GitHubClient:
         except (GitHubNotFoundError, GitHubResponseError):
             return default
 
+    def _collect_source_files(
+        self,
+        base: str,
+        commit_sha: str,
+        tree_entries: list[dict[str, Any]],
+    ) -> tuple[list[dict[str, str]], dict[str, int]]:
+        """Fetch a small, text-only allowlist of source files for analysis."""
+
+        candidates: list[dict[str, Any]] = []
+        skipped_by_size = 0
+        for entry in tree_entries:
+            path = entry.get("path")
+            size = entry.get("size")
+            if (
+                entry.get("type") != "blob"
+                or not isinstance(path, str)
+                or not isinstance(size, int)
+            ):
+                continue
+            parts = {part.lower() for part in path.split("/")}
+            extension = "." + path.rsplit(".", 1)[-1].lower() if "." in path else ""
+            if (
+                extension not in SOURCE_FILE_EXTENSIONS
+                or parts & EXCLUDED_SOURCE_DIRECTORIES
+            ):
+                continue
+            if size > self.settings.github_max_source_file_bytes:
+                skipped_by_size += 1
+                continue
+            candidates.append(entry)
+
+        candidates.sort(key=lambda item: str(item["path"]).lower())
+        selected = candidates[: self.settings.github_max_source_files]
+        source_files: list[dict[str, str]] = []
+        total_bytes = 0
+        unavailable = 0
+        for entry in selected:
+            path = str(entry["path"])
+            payload = self._optional_json(
+                f"{base}/contents/{quote(path, safe='/')}",
+                default=None,
+                params={"ref": commit_sha},
+            )
+            if not isinstance(payload, dict) or payload.get("encoding") != "base64":
+                unavailable += 1
+                continue
+            try:
+                decoded = base64.b64decode(payload.get("content", ""), validate=False)
+            except (ValueError, TypeError):
+                unavailable += 1
+                continue
+            if (
+                not decoded
+                or b"\x00" in decoded
+                or total_bytes + len(decoded) > self.settings.github_max_source_total_bytes
+            ):
+                unavailable += 1
+                continue
+            extension = "." + path.rsplit(".", 1)[-1].lower()
+            source_files.append(
+                {
+                    "path": path,
+                    "language": SOURCE_FILE_EXTENSIONS[extension],
+                    "content": decoded.decode("utf-8", errors="replace"),
+                }
+            )
+            total_bytes += len(decoded)
+
+        return source_files, {
+            "source_files_eligible": len(candidates),
+            "source_files_collected": len(source_files),
+            "source_files_skipped_by_size": skipped_by_size,
+            "source_files_skipped_by_count": max(0, len(candidates) - len(selected)),
+            "source_files_unavailable": unavailable,
+            "source_file_bytes_collected": total_bytes,
+        }
+
     def collect_repository(
         self,
         owner: str,
@@ -379,6 +479,11 @@ class GitHubClient:
                 for entry in tree.get("tree", [])
             ],
         }
+        source_files, source_coverage = self._collect_source_files(
+            base,
+            commit_sha,
+            tree_evidence["entries"],
+        )
 
         safe_metadata = {
             key: metadata.get(key)
@@ -408,6 +513,7 @@ class GitHubClient:
             "pull_requests_truncated": pulls_truncated,
             "reviews_limited_to_pull_requests": 20,
             "tree_truncated": bool(tree.get("truncated")),
+            **source_coverage,
             "collected_at": datetime.now(timezone.utc).isoformat(),
         }
 
@@ -429,6 +535,7 @@ class GitHubClient:
             reviews=reviews,
             workflows=workflow_evidence,
             file_tree=tree_evidence,
+            source_files=source_files,
             readme_text=readme_text,
             coverage=coverage,
         )

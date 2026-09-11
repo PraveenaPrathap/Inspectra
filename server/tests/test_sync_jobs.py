@@ -52,6 +52,7 @@ def collected_repository():
         reviews=[],
         workflows=[],
         file_tree={"truncated": False, "entries": []},
+        source_files=[],
         readme_text="# Sync repository",
         coverage={"tree_truncated": False},
     )

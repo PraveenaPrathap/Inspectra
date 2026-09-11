@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from collections import Counter
 from pathlib import PurePosixPath
+import re
 from typing import Any
 
 
@@ -73,10 +74,30 @@ def _level(score: float) -> str:
     return "limited-evidence"
 
 
+def _source_files(source: Any) -> list[dict[str, str]]:
+    files = _value(source, "source_files", [])
+    if not isinstance(files, list):
+        return []
+    return [
+        item
+        for item in files
+        if isinstance(item, dict)
+        and isinstance(item.get("path"), str)
+        and isinstance(item.get("content"), str)
+    ]
+
+
+def _locations(locations: list[str]) -> str:
+    visible = locations[:5]
+    suffix = "" if len(locations) <= len(visible) else f" and {len(locations) - len(visible)} more"
+    return ", ".join(visible) + suffix
+
+
 def evaluate_code_quality(github_data: Any) -> dict[str, Any]:
     """Evaluate documentation and maintainability indicators from file evidence."""
 
     entries = _tree_entries(github_data)
+    source_contents = _source_files(github_data)
     file_entries = [item for item in entries if item.get("type", "blob") == "blob"]
     paths = [str(item.get("path") or "") for item in file_entries]
     lowered_paths = [path.lower() for path in paths]
@@ -113,6 +134,23 @@ def evaluate_code_quality(github_data: Any) -> dict[str, Any]:
     large_files = [
         item for item in file_entries if isinstance(item.get("size"), int) and item["size"] >= 500_000
     ]
+    long_lines: list[str] = []
+    bare_excepts: list[str] = []
+    debug_logs: list[str] = []
+    typescript_any: list[str] = []
+    for source_file in source_contents:
+        path = source_file["path"]
+        language = source_file.get("language", "")
+        for line_number, line in enumerate(source_file["content"].splitlines(), start=1):
+            location = f"{path}:{line_number}"
+            if len(line) > 120:
+                long_lines.append(location)
+            if language == "Python" and re.match(r"^\s*except\s*:\s*(?:#.*)?$", line):
+                bare_excepts.append(location)
+            if language in {"JavaScript", "TypeScript"} and re.search(r"\bconsole\.(log|debug)\s*\(", line):
+                debug_logs.append(location)
+            if language == "TypeScript" and re.search(r":\s*any\b", line):
+                typescript_any.append(location)
 
     # 100-point rubric: documentation 25, tests 25, source structure 25,
     # project hygiene 15, and source-language evidence 10.
@@ -127,8 +165,20 @@ def evaluate_code_quality(github_data: Any) -> dict[str, Any]:
         structure_points += 10.0
     hygiene_points = (8.0 if has_gitignore else 0.0) + (7.0 if dependency_files else 0.0)
     language_points = min(10.0, len(language_counts) * 5.0)
+    static_deduction = min(10.0, len(long_lines) * 0.5)
+    static_deduction += min(10.0, len(bare_excepts) * 2.5)
+    static_deduction += min(8.0, len(debug_logs) * 1.0)
+    static_deduction += min(7.0, len(typescript_any) * 1.0)
     score = round(
-        documentation_points + test_points + structure_points + hygiene_points + language_points,
+        max(
+            0.0,
+            documentation_points
+            + test_points
+            + structure_points
+            + hygiene_points
+            + language_points
+            - static_deduction,
+        ),
         2,
     )
 
@@ -182,11 +232,39 @@ def evaluate_code_quality(github_data: Any) -> dict[str, Any]:
             "description": f"{len(large_files)} collected file(s) are at least 500 KB.",
             "recommendation": "Review whether generated, binary, or oversized files should be excluded or stored outside source control.",
         })
+    if bare_excepts:
+        findings.append({
+            "severity": "medium",
+            "title": "Bare Python exception handlers detected",
+            "description": f"Bare `except:` handlers were found at {_locations(bare_excepts)}.",
+            "recommendation": "Catch specific exception types and handle or log failures deliberately.",
+        })
+    if debug_logs:
+        findings.append({
+            "severity": "low",
+            "title": "JavaScript or TypeScript debug logging detected",
+            "description": f"console.log or console.debug calls were found at {_locations(debug_logs)}.",
+            "recommendation": "Remove temporary debug logging or use the project's approved logging approach.",
+        })
+    if typescript_any:
+        findings.append({
+            "severity": "low",
+            "title": "TypeScript any types detected",
+            "description": f"Explicit `any` types were found at {_locations(typescript_any)}.",
+            "recommendation": "Replace `any` with an interface, union, generic, or `unknown` where appropriate.",
+        })
+    if long_lines:
+        findings.append({
+            "severity": "low",
+            "title": "Long source lines detected",
+            "description": f"{len(long_lines)} source line(s) exceed 120 characters, including {_locations(long_lines)}.",
+            "recommendation": "Wrap or refactor long lines to improve readability.",
+        })
 
     coverage = _value(github_data, "coverage", {})
     coverage = coverage if isinstance(coverage, dict) else {}
     limitations = [
-        "This assessment uses repository structure and documentation evidence; it does not perform line-level complexity, duplication, or code-smell analysis."
+        "This assessment includes limited text-pattern checks; it does not calculate code complexity, duplication, or complete language-specific code-smell coverage."
     ]
     if coverage.get("tree_truncated") or _value(_value(github_data, "file_tree", {}), "truncated", False):
         limitations.append("The GitHub file tree was truncated, so some files may not have been assessed.")
@@ -207,6 +285,11 @@ def evaluate_code_quality(github_data: Any) -> dict[str, Any]:
             "dependency_files": dependency_files,
             "root_file_count": root_file_count,
             "large_files": len(large_files),
+            "source_files_scanned": len(source_contents),
+            "long_lines": len(long_lines),
+            "bare_python_excepts": len(bare_excepts),
+            "debug_logs": len(debug_logs),
+            "typescript_any": len(typescript_any),
         },
         "findings": findings,
         "limitations": limitations,

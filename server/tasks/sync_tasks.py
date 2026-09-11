@@ -139,6 +139,7 @@ def run_repository_sync(
                 reviews=collected.reviews,
                 workflows=collected.workflows,
                 file_tree=collected.file_tree,
+                source_files=collected.source_files,
                 readme_text=collected.readme_text,
                 collected_at=utc_now(),
                 collector_version=(

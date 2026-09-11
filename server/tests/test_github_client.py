@@ -107,6 +107,10 @@ def test_collects_public_repository_evidence_with_expected_headers():
                     }
                 ],
             },
+            "/repos/octo/repo/contents/app.py": {
+                "encoding": "base64",
+                "content": base64.b64encode(b"def hello():\n    return 'hello'\n").decode(),
+            },
             "/repos/octo/repo/readme": {
                 "encoding": "base64",
                 "content": base64.b64encode(b"# Repo").decode(),
@@ -143,6 +147,14 @@ def test_collects_public_repository_evidence_with_expected_headers():
     assert collected.branches[0]["protected"] is True
     assert collected.reviews[0]["state"] == "APPROVED"
     assert collected.file_tree["entries"][0]["path"] == "app.py"
+    assert collected.source_files == [
+        {
+            "path": "app.py",
+            "language": "Python",
+            "content": "def hello():\n    return 'hello'\n",
+        }
+    ]
+    assert collected.coverage["source_files_collected"] == 1
 
 
 def test_private_repository_is_explicitly_rejected():

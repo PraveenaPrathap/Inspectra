@@ -64,6 +64,9 @@ class Settings(BaseSettings):
     github_max_retries: int = Field(default=3, ge=0, le=10)
     github_max_retry_delay_seconds: int = Field(default=60, ge=1, le=300)
     github_max_pages: int = Field(default=3, ge=1, le=10)
+    github_max_source_files: int = Field(default=30, ge=1, le=100)
+    github_max_source_file_bytes: int = Field(default=100_000, ge=1_000, le=500_000)
+    github_max_source_total_bytes: int = Field(default=1_000_000, ge=10_000, le=5_000_000)
 
     redis_url: str = "redis://localhost:6379/0"
     celery_broker_url: str | None = None

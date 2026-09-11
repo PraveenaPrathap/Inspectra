@@ -69,6 +69,7 @@ def test_contribution_findings_are_saved_and_returned():
                     reviews=[],
                     workflows=[],
                     file_tree={"entries": [], "truncated": False},
+                    source_files=[],
                     readme_text="# Analysis test",
                     collected_at=datetime.now(timezone.utc),
                     collector_version="test",

@@ -195,6 +195,7 @@ class RepositorySnapshot(Base):
     reviews = Column(JSONB, nullable=False, default=list)
     workflows = Column(JSONB, nullable=False, default=list)
     file_tree = Column(JSONB, nullable=False, default=dict)
+    source_files = Column(JSONB, nullable=False, default=list)
     readme_text = Column(Text, nullable=True)
     collected_at = Column(DateTime(timezone=True), nullable=False)
     collector_version = Column(String(50), nullable=False)

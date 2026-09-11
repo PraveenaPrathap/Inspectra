@@ -47,6 +47,41 @@ class ServiceLayerTests(unittest.TestCase):
         self.assertIn(".gitignore is missing", titles)
         self.assertIn("truncated", " ".join(result["limitations"]).lower())
 
+    def test_evaluate_code_quality_scans_supported_source_file_patterns(self):
+        github_data = SimpleNamespace(
+            readme_text="# Project\n" * 100,
+            file_tree={
+                "entries": [
+                    {"path": "src/app.py", "type": "blob", "size": 100},
+                    {"path": "src/web.ts", "type": "blob", "size": 100},
+                    {"path": "tests/test_app.py", "type": "blob", "size": 100},
+                    {"path": "README.md", "type": "blob", "size": 100},
+                    {"path": ".gitignore", "type": "blob", "size": 100},
+                    {"path": "package.json", "type": "blob", "size": 100},
+                ]
+            },
+            source_files=[
+                {
+                    "path": "src/app.py",
+                    "language": "Python",
+                    "content": "try:\n    run()\nexcept:\n    pass\n",
+                },
+                {
+                    "path": "src/web.ts",
+                    "language": "TypeScript",
+                    "content": "const value: any = 1;\nconsole.log(value);\n",
+                },
+            ],
+            coverage={},
+        )
+        result = evaluate_code_quality(github_data)
+
+        titles = {finding["title"] for finding in result["findings"]}
+        self.assertIn("Bare Python exception handlers detected", titles)
+        self.assertIn("JavaScript or TypeScript debug logging detected", titles)
+        self.assertIn("TypeScript any types detected", titles)
+        self.assertEqual(result["metrics"]["source_files_scanned"], 2)
+
     def test_evaluate_contribution(self):
         github_data = SimpleNamespace(
             commits=[
