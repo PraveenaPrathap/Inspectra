@@ -15,10 +15,37 @@ from services.security_service import evaluate_security
 
 class ServiceLayerTests(unittest.TestCase):
     def test_evaluate_code_quality(self):
-        github_data = SimpleNamespace(readme_content="A detailed README", total_branches=3, file_tree=[{"name": "app.py"}])
+        github_data = SimpleNamespace(
+            readme_text="A detailed README with setup instructions. " * 10,
+            file_tree={
+                "entries": [
+                    {"path": "src/app.py", "type": "blob", "size": 100},
+                    {"path": "tests/test_app.py", "type": "blob", "size": 100},
+                    {"path": "README.md", "type": "blob", "size": 100},
+                    {"path": ".gitignore", "type": "blob", "size": 100},
+                    {"path": "requirements.txt", "type": "blob", "size": 100},
+                ]
+            },
+            coverage={},
+        )
         result = evaluate_code_quality(github_data)
         self.assertGreaterEqual(result["score"], 70)
         self.assertIn("score", result)
+        self.assertEqual(result["metrics"]["test_files"], 1)
+
+    def test_evaluate_code_quality_reports_missing_project_hygiene(self):
+        github_data = SimpleNamespace(
+            readme_text=None,
+            file_tree={"entries": [{"path": "app.py", "type": "blob", "size": 10}]},
+            coverage={"tree_truncated": True},
+        )
+        result = evaluate_code_quality(github_data)
+
+        titles = {finding["title"] for finding in result["findings"]}
+        self.assertIn("README is missing", titles)
+        self.assertIn("No test files detected", titles)
+        self.assertIn(".gitignore is missing", titles)
+        self.assertIn("truncated", " ".join(result["limitations"]).lower())
 
     def test_evaluate_contribution(self):
         github_data = SimpleNamespace(

@@ -106,7 +106,10 @@ def test_contribution_findings_are_saved_and_returned():
                     .all()
                 )
                 assert saved
-                assert all(item.category == "contribution" for item in saved)
+                assert {item.category for item in saved} == {
+                    "contribution",
+                    "code_quality",
+                }
     finally:
         with SessionLocal() as db:
             user = db.query(User).filter(User.email == email).first()

@@ -7,6 +7,7 @@ from app.database import get_db
 from app.models import AnalysisResult, Finding, GitHubData, User
 from services.auth_service import get_current_user
 from services.authorization_service import get_authorized_repository
+from services.code_quality_service import evaluate_code_quality
 from services.contribution_service import evaluate_contribution
 
 router = APIRouter()
@@ -28,6 +29,7 @@ def analysis_response(
     repository_id: UUID,
     *,
     contribution: dict | None = None,
+    code_quality: dict | None = None,
 ) -> dict:
     response = {
         "analysis_id": analysis.analysis_id,
@@ -62,6 +64,8 @@ def analysis_response(
     }
     if contribution is not None:
         response["contribution"] = contribution
+    if code_quality is not None:
+        response["code_quality"] = code_quality
     return response
 
 
@@ -98,12 +102,10 @@ def start_analysis(
     evidence = snapshot or github_data
     contribution = evaluate_contribution(evidence)
     contribution_score = contribution["score"]
-    readme_present = bool(
-        snapshot.readme_text if snapshot is not None else github_data.readme_content
-    )
-    # Code-quality and security scores remain their existing temporary values
-    # until their dedicated analysers replace them in later stages.
-    code_quality_score = 75.0 if readme_present else 60.0
+    code_quality = evaluate_code_quality(evidence)
+    code_quality_score = code_quality["score"]
+    # Security remains a temporary score until its dedicated analyser replaces
+    # it in the next implementation stage.
     security_score = 90.0
     final_score = round(
         (contribution_score + code_quality_score + security_score) / 3.0,
@@ -132,6 +134,17 @@ def start_analysis(
                 recommendation=item["recommendation"],
             )
         )
+    for item in code_quality["findings"]:
+        db.add(
+            Finding(
+                analysis_id=analysis.analysis_id,
+                category="code_quality",
+                severity=item["severity"],
+                title=item["title"],
+                description=item["description"],
+                recommendation=item["recommendation"],
+            )
+        )
 
     db.commit()
     db.refresh(analysis)
@@ -139,6 +152,7 @@ def start_analysis(
         analysis,
         repo.public_id,
         contribution=contribution,
+        code_quality=code_quality,
     )
 
 
