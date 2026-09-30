@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import base64
+import re
 import time
 from dataclasses import dataclass
 from datetime import datetime, timezone
@@ -31,6 +32,23 @@ EXCLUDED_SOURCE_DIRECTORIES = {
     "venv",
     ".venv",
 }
+SENSITIVE_VALUE_ASSIGNMENT = re.compile(
+    r"(?im)^(\s*(?:api[_-]?key|secret|token|password|passwd|client[_-]?secret)\s*[:=]\s*[\"']?)([^\s\"'#]{8,})([\"']?[^\n]*)$"
+)
+PRIVATE_KEY_BLOCK = re.compile(
+    r"-----BEGIN (?:[A-Z ]+ )?PRIVATE KEY-----.*?-----END (?:[A-Z ]+ )?PRIVATE KEY-----",
+    re.DOTALL,
+)
+
+
+def _sanitize_source_content(content: str) -> str:
+    """Prevent likely credential values from becoming persistent evidence."""
+
+    content = PRIVATE_KEY_BLOCK.sub("<redacted-private-key>", content)
+    return SENSITIVE_VALUE_ASSIGNMENT.sub(
+        lambda match: match.group(1) + "<redacted-sensitive-value>" + match.group(3),
+        content,
+    )
 
 
 class GitHubClientError(RuntimeError):
@@ -310,7 +328,9 @@ class GitHubClient:
                 {
                     "path": path,
                     "language": SOURCE_FILE_EXTENSIONS[extension],
-                    "content": decoded.decode("utf-8", errors="replace"),
+                    "content": _sanitize_source_content(
+                        decoded.decode("utf-8", errors="replace")
+                    ),
                 }
             )
             total_bytes += len(decoded)

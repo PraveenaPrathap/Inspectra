@@ -144,9 +144,45 @@ class ServiceLayerTests(unittest.TestCase):
         self.assertEqual((owner, repo), ("octo", "repo"))
 
     def test_evaluate_security(self):
-        github_data = SimpleNamespace(readme_content="readme", total_branches=2, total_contributors=2, file_tree=[{"name": "README.md"}])
+        github_data = SimpleNamespace(
+            file_tree={
+                "entries": [
+                    {"path": ".env", "type": "blob", "size": 20},
+                    {"path": "src/settings.py", "type": "blob", "size": 100},
+                ]
+            },
+            source_files=[
+                {
+                    "path": "src/settings.py",
+                    "language": "Python",
+                    "content": "API_KEY = '<redacted-sensitive-value>'\nDEBUG = True\n",
+                }
+            ],
+            coverage={},
+        )
         result = evaluate_security(github_data)
-        self.assertGreaterEqual(result["score"], 70)
+        self.assertLess(result["score"], 100)
+        self.assertIn("Possible hard-coded credential detected", {item["title"] for item in result["findings"]})
+        self.assertNotIn("API_KEY", " ".join(item["description"] for item in result["findings"]))
+
+    def test_evaluate_security_detects_private_key_and_unsafe_cors(self):
+        github_data = SimpleNamespace(
+            file_tree={"entries": [{"path": "deploy/server.pem", "type": "blob", "size": 10}]},
+            source_files=[
+                {
+                    "path": "src/config.ts",
+                    "language": "TypeScript",
+                    "content": "const cors = 'Access-Control-Allow-Origin: *';\nconst api = 'http://example.com';\n",
+                }
+            ],
+            coverage={},
+        )
+        result = evaluate_security(github_data)
+
+        titles = {item["title"] for item in result["findings"]}
+        self.assertIn("Possible private-key material detected", titles)
+        self.assertIn("Wildcard CORS configuration detected", titles)
+        self.assertIn("Non-local HTTP URL detected", titles)
 
 
 if __name__ == "__main__":

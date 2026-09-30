@@ -9,6 +9,7 @@ from services.github_client import (
     GitHubClient,
     GitHubPrivateRepositoryError,
     GitHubRateLimitError,
+    _sanitize_source_content,
 )
 
 
@@ -155,6 +156,15 @@ def test_collects_public_repository_evidence_with_expected_headers():
         }
     ]
     assert collected.coverage["source_files_collected"] == 1
+
+
+def test_source_content_masks_secret_like_values_before_persistence():
+    content = "API_KEY = 'super-secret-value'\nnormal = 'safe'\n"
+
+    sanitized = _sanitize_source_content(content)
+
+    assert "super-secret-value" not in sanitized
+    assert "<redacted-sensitive-value>" in sanitized
 
 
 def test_private_repository_is_explicitly_rejected():

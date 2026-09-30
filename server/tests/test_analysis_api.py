@@ -68,8 +68,19 @@ def test_contribution_findings_are_saved_and_returned():
                     pull_requests=[],
                     reviews=[],
                     workflows=[],
-                    file_tree={"entries": [], "truncated": False},
-                    source_files=[],
+                    file_tree={
+                        "entries": [
+                            {"path": ".env", "type": "blob", "size": 10}
+                        ],
+                        "truncated": False,
+                    },
+                    source_files=[
+                        {
+                            "path": "src/settings.py",
+                            "language": "Python",
+                            "content": "API_KEY = '<redacted-sensitive-value>'\n",
+                        }
+                    ],
                     readme_text="# Analysis test",
                     collected_at=datetime.now(timezone.utc),
                     collector_version="test",
@@ -110,6 +121,7 @@ def test_contribution_findings_are_saved_and_returned():
                 assert {item.category for item in saved} == {
                     "contribution",
                     "code_quality",
+                    "security",
                 }
     finally:
         with SessionLocal() as db:

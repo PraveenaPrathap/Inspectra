@@ -9,6 +9,7 @@ from services.auth_service import get_current_user
 from services.authorization_service import get_authorized_repository
 from services.code_quality_service import evaluate_code_quality
 from services.contribution_service import evaluate_contribution
+from services.security_service import evaluate_security
 
 router = APIRouter()
 
@@ -30,6 +31,7 @@ def analysis_response(
     *,
     contribution: dict | None = None,
     code_quality: dict | None = None,
+    security: dict | None = None,
 ) -> dict:
     response = {
         "analysis_id": analysis.analysis_id,
@@ -66,6 +68,8 @@ def analysis_response(
         response["contribution"] = contribution
     if code_quality is not None:
         response["code_quality"] = code_quality
+    if security is not None:
+        response["security"] = security
     return response
 
 
@@ -104,9 +108,8 @@ def start_analysis(
     contribution_score = contribution["score"]
     code_quality = evaluate_code_quality(evidence)
     code_quality_score = code_quality["score"]
-    # Security remains a temporary score until its dedicated analyser replaces
-    # it in the next implementation stage.
-    security_score = 90.0
+    security = evaluate_security(evidence)
+    security_score = security["score"]
     final_score = round(
         (contribution_score + code_quality_score + security_score) / 3.0,
         2,
@@ -145,6 +148,17 @@ def start_analysis(
                 recommendation=item["recommendation"],
             )
         )
+    for item in security["findings"]:
+        db.add(
+            Finding(
+                analysis_id=analysis.analysis_id,
+                category="security",
+                severity=item["severity"],
+                title=item["title"],
+                description=item["description"],
+                recommendation=item["recommendation"],
+            )
+        )
 
     db.commit()
     db.refresh(analysis)
@@ -153,6 +167,7 @@ def start_analysis(
         repo.public_id,
         contribution=contribution,
         code_quality=code_quality,
+        security=security,
     )
 
 
