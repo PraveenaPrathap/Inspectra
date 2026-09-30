@@ -9,6 +9,7 @@ from services.auth_service import get_current_user
 from services.authorization_service import get_authorized_repository
 from services.code_quality_service import evaluate_code_quality
 from services.contribution_service import evaluate_contribution
+from services.osv_service import evaluate_osv_vulnerabilities
 from services.security_service import evaluate_security
 
 router = APIRouter()
@@ -109,6 +110,15 @@ def start_analysis(
     code_quality = evaluate_code_quality(evidence)
     code_quality_score = code_quality["score"]
     security = evaluate_security(evidence)
+    osv = evaluate_osv_vulnerabilities(evidence)
+    security["findings"].extend(osv["findings"])
+    security["limitations"].extend(osv["limitations"])
+    security["metrics"]["osv_dependencies_checked"] = osv["metrics"]["dependencies_checked"]
+    security["metrics"]["osv_vulnerabilities"] = osv["metrics"]["vulnerabilities"]
+    security["score"] = max(0.0, security["score"] - min(50.0, len(osv["findings"]) * 25.0))
+    security["label"] = (
+        "critical" if security["score"] < 40 else "high" if security["score"] < 60 else "medium" if security["score"] < 80 else "low"
+    )
     security_score = security["score"]
     final_score = round(
         (contribution_score + code_quality_score + security_score) / 3.0,

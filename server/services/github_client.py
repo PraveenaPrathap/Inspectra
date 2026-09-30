@@ -21,6 +21,7 @@ SOURCE_FILE_EXTENSIONS = {
     ".tsx": "TypeScript",
     ".java": "Java",
 }
+DEPENDENCY_MANIFESTS = {"requirements.txt", "package.json"}
 EXCLUDED_SOURCE_DIRECTORIES = {
     ".git",
     ".next",
@@ -286,10 +287,8 @@ class GitHubClient:
                 continue
             parts = {part.lower() for part in path.split("/")}
             extension = "." + path.rsplit(".", 1)[-1].lower() if "." in path else ""
-            if (
-                extension not in SOURCE_FILE_EXTENSIONS
-                or parts & EXCLUDED_SOURCE_DIRECTORIES
-            ):
+            is_dependency_manifest = path.rsplit("/", 1)[-1].lower() in DEPENDENCY_MANIFESTS
+            if (extension not in SOURCE_FILE_EXTENSIONS and not is_dependency_manifest) or parts & EXCLUDED_SOURCE_DIRECTORIES:
                 continue
             if size > self.settings.github_max_source_file_bytes:
                 skipped_by_size += 1
@@ -327,7 +326,7 @@ class GitHubClient:
             source_files.append(
                 {
                     "path": path,
-                    "language": SOURCE_FILE_EXTENSIONS[extension],
+                    "language": SOURCE_FILE_EXTENSIONS.get(extension, "Dependency manifest"),
                     "content": _sanitize_source_content(
                         decoded.decode("utf-8", errors="replace")
                     ),
