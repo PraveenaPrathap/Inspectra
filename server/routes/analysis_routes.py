@@ -10,6 +10,7 @@ from services.authorization_service import get_authorized_repository
 from services.code_quality_service import evaluate_code_quality
 from services.contribution_service import evaluate_contribution
 from services.osv_service import evaluate_osv_vulnerabilities
+from services.scoring_service import calculate_final_score
 from services.security_service import evaluate_security
 
 router = APIRouter()
@@ -33,6 +34,7 @@ def analysis_response(
     contribution: dict | None = None,
     code_quality: dict | None = None,
     security: dict | None = None,
+    scoring: dict | None = None,
 ) -> dict:
     response = {
         "analysis_id": analysis.analysis_id,
@@ -71,6 +73,8 @@ def analysis_response(
         response["code_quality"] = code_quality
     if security is not None:
         response["security"] = security
+    if scoring is not None:
+        response["scoring"] = scoring
     return response
 
 
@@ -120,9 +124,11 @@ def start_analysis(
         "critical" if security["score"] < 40 else "high" if security["score"] < 60 else "medium" if security["score"] < 80 else "low"
     )
     security_score = security["score"]
-    final_score = round(
-        (contribution_score + code_quality_score + security_score) / 3.0,
-        2,
+    scoring = calculate_final_score(
+        contribution_score,
+        code_quality_score,
+        security_score,
+        security["findings"],
     )
 
     analysis = AnalysisResult(
@@ -130,8 +136,8 @@ def start_analysis(
         contribution_score=contribution_score,
         code_quality_score=code_quality_score,
         security_score=security_score,
-        final_score=final_score,
-        risk_level="Low" if final_score >= 75 else "Medium",
+        final_score=scoring["final_score"],
+        risk_level=scoring["risk_level"],
     )
     db.add(analysis)
     db.flush()
@@ -178,6 +184,7 @@ def start_analysis(
         contribution=contribution,
         code_quality=code_quality,
         security=security,
+        scoring=scoring,
     )
 
 

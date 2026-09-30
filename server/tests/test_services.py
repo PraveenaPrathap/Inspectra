@@ -11,6 +11,7 @@ from services.code_quality_service import evaluate_code_quality
 from services.contribution_service import evaluate_contribution
 from services.github_service import parse_github_url
 from services.security_service import evaluate_security
+from services.scoring_service import calculate_final_score
 
 
 class ServiceLayerTests(unittest.TestCase):
@@ -183,6 +184,29 @@ class ServiceLayerTests(unittest.TestCase):
         self.assertIn("Possible private-key material detected", titles)
         self.assertIn("Wildcard CORS configuration detected", titles)
         self.assertIn("Non-local HTTP URL detected", titles)
+
+    def test_final_score_uses_approved_weights(self):
+        result = calculate_final_score(80, 70, 90)
+
+        self.assertEqual(result["final_score"], 79.0)
+        self.assertEqual(result["risk_level"], "Medium")
+        self.assertEqual(result["weighted_points"], {
+            "contribution": 24.0,
+            "code_quality": 28.0,
+            "security": 27.0,
+        })
+
+    def test_critical_security_finding_overrides_final_risk_level(self):
+        result = calculate_final_score(
+            95,
+            95,
+            90,
+            [{"severity": "critical"}],
+        )
+
+        self.assertGreaterEqual(result["final_score"], 90)
+        self.assertEqual(result["risk_level"], "Critical")
+        self.assertTrue(result["critical_security_override"])
 
 
 if __name__ == "__main__":
