@@ -95,6 +95,8 @@ export type Finding = {
 export type AnalysisResult = {
   analysis_id: number;
   repository_id: string;
+  snapshot_id: string | null;
+  commit_sha: string | null;
   contribution_score: number | null;
   code_quality_score: number | null;
   security_score: number | null;

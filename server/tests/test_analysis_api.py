@@ -98,6 +98,8 @@ def test_contribution_findings_are_saved_and_returned():
             )
             assert started.status_code == 200, started.text
             payload = started.json()
+            assert payload["snapshot_id"] is not None
+            assert payload["commit_sha"] == "a" * 40
             assert payload["contribution"]["metrics"]["total_commits"] == 5
             assert any(
                 item["title"] == "Commits concentrated on one day"
@@ -110,6 +112,13 @@ def test_contribution_findings_are_saved_and_returned():
             )
             assert result.status_code == 200, result.text
             assert result.json()["findings"] == payload["findings"]
+
+            history = client.get(
+                f"/api/v1/analysis/{repository_public_id}/history",
+                headers=headers,
+            )
+            assert history.status_code == 200, history.text
+            assert history.json()["items"][0]["snapshot_id"] == payload["snapshot_id"]
 
             with SessionLocal() as db:
                 saved = (

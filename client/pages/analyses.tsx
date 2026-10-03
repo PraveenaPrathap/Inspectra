@@ -13,6 +13,7 @@ export default function AnalysesPage() {
   const [repositories, setRepositories] = useState<Repository[]>([]);
   const [selectedId, setSelectedId] = useState("");
   const [result, setResult] = useState<AnalysisResult | null>(null);
+  const [history, setHistory] = useState<AnalysisResult[]>([]);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
 
@@ -35,9 +36,16 @@ export default function AnalysesPage() {
     try { setResult(await apiRequest<AnalysisResult>(`/analysis/${repositoryId}/result`, {}, accessToken)); }
     catch (error) { if (error instanceof ApiError && error.status === 404) setResult(null); else setMessage(error instanceof Error ? error.message : "Analysis could not be loaded"); }
   }, [accessToken]);
+  const loadHistory = useCallback(async (repositoryId: string) => {
+    if (!accessToken || !repositoryId) return;
+    try {
+      const response = await apiRequest<{ items: AnalysisResult[] }>(`/analysis/${repositoryId}/history`, {}, accessToken);
+      setHistory(response.items);
+    } catch { setHistory([]); }
+  }, [accessToken]);
 
   useEffect(() => { void load().catch((error) => setMessage(error instanceof Error ? error.message : "Repositories could not be loaded")); }, [load]);
-  useEffect(() => { setMessage(""); void loadResult(selectedId); }, [selectedId, loadResult]);
+  useEffect(() => { setMessage(""); void loadResult(selectedId); void loadHistory(selectedId); }, [selectedId, loadResult, loadHistory]);
 
   async function runAnalysis() {
     if (!selected || !accessToken) return;
@@ -45,6 +53,7 @@ export default function AnalysesPage() {
     try {
       const response = await apiRequest<AnalysisResult>(`/analysis/${selected.repository_id}/start`, { method: "POST" }, accessToken);
       setResult(response);
+      await loadHistory(selected.repository_id);
     } catch (error) { setMessage(error instanceof Error ? error.message : "Analysis could not be started"); }
     finally { setBusy(false); }
   }
@@ -57,6 +66,8 @@ export default function AnalysesPage() {
     {!selected && <section className="empty-state"><h3>No ready repositories</h3><p>Collect repository evidence first, then return here to run analysis.</p></section>}
     {selected && !result && !busy && <section className="empty-state"><h3>Analysis has not run yet</h3><p>Select Run analysis to calculate contribution, code-quality, and security scores for the current snapshot.</p></section>}
     {result && <><section className="analysis-score-grid"><article className="final-score"><span>Final score</span><strong>{score(result.final_score)}</strong><b className={`risk-${(result.risk_level || "").toLowerCase()}`}>{result.risk_level}</b></article><article><span>Contribution · 30%</span><strong>{score(result.contribution_score)}</strong></article><article><span>Code quality · 40%</span><strong>{score(result.code_quality_score)}</strong></article><article><span>Security · 30%</span><strong>{score(result.security_score)}</strong></article></section>
+      <p className="analysis-snapshot">Analysed snapshot: <strong>{result.commit_sha ? result.commit_sha.slice(0, 10) : "Legacy analysis"}</strong></p>
+      {history.length > 1 && <section className="analysis-panel history-panel"><h2>Analysis history</h2><div>{history.map((item) => <button key={item.analysis_id} className={item.analysis_id === result.analysis_id ? "active" : ""} onClick={() => setResult(item)}><strong>{item.commit_sha?.slice(0, 10) ?? "Legacy"}</strong><span>{score(item.final_score)} · {item.risk_level}</span></button>)}</div></section>}
       {result.scoring?.critical_security_override && <div className="alert error">Critical-security override is active: the risk level is Critical regardless of the numeric final score.</div>}
       {limitations.length > 0 && <section className="analysis-panel limitations-panel"><h2>Coverage and limitations</h2><ul>{limitations.map((item, index) => <li key={`${item}-${index}`}>{item}</li>)}</ul></section>}
       <section className="analysis-panel"><h2>Findings and recommendations</h2>{result.findings.length ? <div className="finding-list">{result.findings.map((finding) => <article key={finding.finding_id}><span className={`severity ${finding.severity}`}>{finding.severity}</span><div><small>{finding.category?.replaceAll("_", " ")}</small><h3>{finding.title}</h3><p>{finding.description}</p><strong>Recommendation: </strong><p className="recommendation">{finding.recommendation}</p></div></article>)}</div> : <p className="subtle">No findings were recorded for this analysis.</p>}</section>

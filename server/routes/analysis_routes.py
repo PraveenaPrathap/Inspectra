@@ -39,6 +39,8 @@ def analysis_response(
     response = {
         "analysis_id": analysis.analysis_id,
         "repository_id": repository_id,
+        "snapshot_id": str(analysis.snapshot_id) if analysis.snapshot_id else None,
+        "commit_sha": analysis.snapshot.commit_sha if analysis.snapshot else None,
         "contribution_score": (
             float(analysis.contribution_score)
             if analysis.contribution_score is not None
@@ -102,7 +104,10 @@ def start_analysis(
 
     existing = (
         db.query(AnalysisResult)
-        .filter(AnalysisResult.repository_id == repo.repository_id)
+        .filter(
+            AnalysisResult.repository_id == repo.repository_id,
+            AnalysisResult.snapshot_id == (snapshot.id if snapshot else None),
+        )
         .first()
     )
     if existing:
@@ -133,6 +138,7 @@ def start_analysis(
 
     analysis = AnalysisResult(
         repository_id=repo.repository_id,
+        snapshot_id=snapshot.id if snapshot else None,
         contribution_score=contribution_score,
         code_quality_score=code_quality_score,
         security_score=security_score,
@@ -197,7 +203,10 @@ def get_analysis_result(
     repo = get_authorized_repository(repository_id, current_user, db)
     analysis = (
         db.query(AnalysisResult)
-        .filter(AnalysisResult.repository_id == repo.repository_id)
+        .filter(
+            AnalysisResult.repository_id == repo.repository_id,
+            AnalysisResult.snapshot_id == (repo.latest_snapshot_id if repo.latest_snapshot_id else None),
+        )
         .first()
     )
     if not analysis:
@@ -206,3 +215,19 @@ def get_analysis_result(
             detail="Analysis results not found",
         )
     return analysis_response(analysis, repo.public_id)
+
+
+@router.get("/{repository_id}/history")
+def analysis_history(
+    repository_id: UUID,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    repo = get_authorized_repository(repository_id, current_user, db)
+    analyses = (
+        db.query(AnalysisResult)
+        .filter(AnalysisResult.repository_id == repo.repository_id)
+        .order_by(AnalysisResult.analyzed_date.desc())
+        .all()
+    )
+    return {"items": [analysis_response(analysis, repo.public_id) for analysis in analyses]}

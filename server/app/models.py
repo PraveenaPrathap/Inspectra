@@ -333,6 +333,7 @@ class AnalysisResult(Base):
 
     analysis_id = Column(Integer, primary_key=True, index=True)
     repository_id = Column(Integer, ForeignKey("repositories.repository_id", ondelete="CASCADE"), nullable=False)
+    snapshot_id = Column(UUID(as_uuid=True), ForeignKey("repository_snapshots.id", ondelete="RESTRICT"), nullable=True, index=True)
 
     contribution_score = Column(DECIMAL(5, 2), nullable=True)
     code_quality_score = Column(DECIMAL(5, 2), nullable=True)
@@ -342,7 +343,12 @@ class AnalysisResult(Base):
     analyzed_date = Column(DateTime(timezone=True), server_default=func.now())
 
     repository = relationship("Repository", back_populates="analysis_results")
+    snapshot = relationship("RepositorySnapshot", foreign_keys=[snapshot_id])
     findings = relationship("Finding", back_populates="analysis_result", cascade="all, delete")
+
+    __table_args__ = (
+        UniqueConstraint("repository_id", "snapshot_id", name="uq_analysis_results_repository_snapshot"),
+    )
 
 
 class Finding(Base):
