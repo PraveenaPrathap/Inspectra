@@ -1,0 +1,65 @@
+import Head from "next/head";
+import Link from "next/link";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { Icon } from "@/components/Icons";
+import { useAuth } from "@/context/AuthContext";
+import { apiRequest, ApiError } from "@/lib/api";
+import type { AnalysisResult, Repository, RepositoryList } from "@/lib/types";
+
+const score = (value: number | null) => value == null ? "—" : `${value.toFixed(2)}/100`;
+
+export default function AnalysesPage() {
+  const { accessToken, loading } = useAuth();
+  const [repositories, setRepositories] = useState<Repository[]>([]);
+  const [selectedId, setSelectedId] = useState("");
+  const [result, setResult] = useState<AnalysisResult | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState("");
+
+  const selected = useMemo(() => repositories.find((item) => item.repository_id === selectedId) ?? null, [repositories, selectedId]);
+  const limitations = useMemo(() => result ? [
+    ...(result.contribution?.limitations ?? []),
+    ...(result.code_quality?.limitations ?? []),
+    ...(result.security?.limitations ?? []),
+  ] : [], [result]);
+  const load = useCallback(async () => {
+    if (!accessToken) return;
+    const response = await apiRequest<RepositoryList>("/repositories?page_size=100&sort=updated_at&order=desc", {}, accessToken);
+    const ready = response.items.filter((item) => ["ready", "completed"].includes(item.status));
+    setRepositories(ready);
+    setSelectedId((current) => current || ready[0]?.repository_id || "");
+  }, [accessToken]);
+
+  const loadResult = useCallback(async (repositoryId: string) => {
+    if (!accessToken || !repositoryId) return;
+    try { setResult(await apiRequest<AnalysisResult>(`/analysis/${repositoryId}/result`, {}, accessToken)); }
+    catch (error) { if (error instanceof ApiError && error.status === 404) setResult(null); else setMessage(error instanceof Error ? error.message : "Analysis could not be loaded"); }
+  }, [accessToken]);
+
+  useEffect(() => { void load().catch((error) => setMessage(error instanceof Error ? error.message : "Repositories could not be loaded")); }, [load]);
+  useEffect(() => { setMessage(""); void loadResult(selectedId); }, [selectedId, loadResult]);
+
+  async function runAnalysis() {
+    if (!selected || !accessToken) return;
+    setBusy(true); setMessage("");
+    try {
+      const response = await apiRequest<AnalysisResult>(`/analysis/${selected.repository_id}/start`, { method: "POST" }, accessToken);
+      setResult(response);
+    } catch (error) { setMessage(error instanceof Error ? error.message : "Analysis could not be started"); }
+    finally { setBusy(false); }
+  }
+
+  if (loading) return <main className="boot-screen"><span className="spinner" />Loading analysis workspace…</main>;
+  return <><Head><title>Analyses | Inspectra</title></Head><main className="analysis-page">
+    <header className="analysis-header"><div><Link href="/" className="back-button">← Back to repositories</Link><p className="eyebrow">Analysis workspace</p><h1>Repository analysis</h1><p className="subtle">Scores are evidence-based indicators, not conclusive authorship or security judgments.</p></div><Icon name="activity" size={34} /></header>
+    <section className="analysis-controls"><label>Ready repository<select value={selectedId} onChange={(event) => setSelectedId(event.target.value)}><option value="">Select a repository</option>{repositories.map((repository) => <option key={repository.repository_id} value={repository.repository_id}>{repository.owner_name}/{repository.repository_name}</option>)}</select></label><button className="primary-button" disabled={!selected || busy} onClick={() => void runAnalysis()}>{busy ? "Running analysis…" : result ? "View saved analysis" : "Run analysis"}</button></section>
+    {message && <div className="alert error">{message}</div>}
+    {!selected && <section className="empty-state"><h3>No ready repositories</h3><p>Collect repository evidence first, then return here to run analysis.</p></section>}
+    {selected && !result && !busy && <section className="empty-state"><h3>Analysis has not run yet</h3><p>Select Run analysis to calculate contribution, code-quality, and security scores for the current snapshot.</p></section>}
+    {result && <><section className="analysis-score-grid"><article className="final-score"><span>Final score</span><strong>{score(result.final_score)}</strong><b className={`risk-${(result.risk_level || "").toLowerCase()}`}>{result.risk_level}</b></article><article><span>Contribution · 30%</span><strong>{score(result.contribution_score)}</strong></article><article><span>Code quality · 40%</span><strong>{score(result.code_quality_score)}</strong></article><article><span>Security · 30%</span><strong>{score(result.security_score)}</strong></article></section>
+      {result.scoring?.critical_security_override && <div className="alert error">Critical-security override is active: the risk level is Critical regardless of the numeric final score.</div>}
+      {limitations.length > 0 && <section className="analysis-panel limitations-panel"><h2>Coverage and limitations</h2><ul>{limitations.map((item, index) => <li key={`${item}-${index}`}>{item}</li>)}</ul></section>}
+      <section className="analysis-panel"><h2>Findings and recommendations</h2>{result.findings.length ? <div className="finding-list">{result.findings.map((finding) => <article key={finding.finding_id}><span className={`severity ${finding.severity}`}>{finding.severity}</span><div><small>{finding.category?.replaceAll("_", " ")}</small><h3>{finding.title}</h3><p>{finding.description}</p><strong>Recommendation: </strong><p className="recommendation">{finding.recommendation}</p></div></article>)}</div> : <p className="subtle">No findings were recorded for this analysis.</p>}</section>
+    </>}
+  </main></>;
+}

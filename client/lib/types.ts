@@ -82,3 +82,28 @@ export type Evidence = {
   files: Record<string, unknown>[];
   readme: string;
 };
+
+export type Finding = {
+  finding_id: number;
+  category: string | null;
+  severity: string | null;
+  title: string | null;
+  description: string | null;
+  recommendation: string | null;
+};
+
+export type AnalysisResult = {
+  analysis_id: number;
+  repository_id: string;
+  contribution_score: number | null;
+  code_quality_score: number | null;
+  security_score: number | null;
+  final_score: number | null;
+  risk_level: string | null;
+  analyzed_date: string | null;
+  findings: Finding[];
+  contribution?: { limitations?: string[] };
+  code_quality?: { limitations?: string[] };
+  security?: { limitations?: string[] };
+  scoring?: { critical_security_override?: boolean };
+};

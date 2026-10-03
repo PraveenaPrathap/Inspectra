@@ -1,6 +1,8 @@
 import type { TokenResponse } from "@/lib/types";
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://127.0.0.1:8000/api/v1";
+// Keep the local frontend and API on the same site so the Lax refresh cookie
+// is sent after a browser navigation (localhost:3000 -> localhost:8000).
+const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000/api/v1";
 
 export class ApiError extends Error {
   status: number;
