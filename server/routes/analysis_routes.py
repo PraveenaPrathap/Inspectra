@@ -4,16 +4,22 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
 from app.database import get_db
-from app.models import AnalysisResult, Finding, GitHubData, User
+from app.models import AnalysisResult, ExplanationComparison, Finding, GitHubData, User
+from app.schemas import ExplanationComparisonRequest
 from services.auth_service import get_current_user
 from services.authorization_service import get_authorized_repository
 from services.code_quality_service import evaluate_code_quality
 from services.contribution_service import evaluate_contribution
+from services.explanation_service import compare_explanation
 from services.osv_service import evaluate_osv_vulnerabilities
 from services.scoring_service import calculate_final_score
 from services.security_service import evaluate_security
 
 router = APIRouter()
+
+
+def comparison_response(comparison: ExplanationComparison, repository_id: UUID, commit_sha: str | None) -> dict:
+    return {"comparison_id": comparison.comparison_id, "repository_id": repository_id, "snapshot_id": str(comparison.snapshot_id), "commit_sha": commit_sha, "explanation": comparison.explanation_text, "results": comparison.results, "limitations": comparison.limitations, "created_at": comparison.created_at}
 
 
 def finding_response(finding: Finding) -> dict[str, str | int | None]:
@@ -231,3 +237,32 @@ def analysis_history(
         .all()
     )
     return {"items": [analysis_response(analysis, repo.public_id) for analysis in analyses]}
+
+
+@router.post("/{repository_id}/explanation")
+def compare_project_explanation(
+    repository_id: UUID,
+    payload: ExplanationComparisonRequest,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    repo = get_authorized_repository(repository_id, current_user, db)
+    if repo.latest_snapshot is None:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Collect repository evidence before comparing an explanation")
+    comparison_data = compare_explanation(payload.explanation, repo.latest_snapshot)
+    comparison = ExplanationComparison(repository_id=repo.repository_id, snapshot_id=repo.latest_snapshot.id, explanation_text=payload.explanation, results=comparison_data["results"], limitations=comparison_data["limitations"])
+    db.add(comparison)
+    db.commit()
+    db.refresh(comparison)
+    return comparison_response(comparison, repo.public_id, repo.latest_snapshot.commit_sha)
+
+
+@router.get("/{repository_id}/explanations")
+def explanation_history(
+    repository_id: UUID,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    repo = get_authorized_repository(repository_id, current_user, db)
+    comparisons = db.query(ExplanationComparison).filter(ExplanationComparison.repository_id == repo.repository_id).order_by(ExplanationComparison.created_at.desc()).all()
+    return {"items": [comparison_response(item, repo.public_id, item.snapshot.commit_sha if hasattr(item, "snapshot") and item.snapshot else None) for item in comparisons]}

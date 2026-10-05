@@ -120,6 +120,27 @@ def test_contribution_findings_are_saved_and_returned():
             assert history.status_code == 200, history.text
             assert history.json()["items"][0]["snapshot_id"] == payload["snapshot_id"]
 
+            comparison = client.post(
+                f"/api/v1/analysis/{repository_public_id}/explanation",
+                json={
+                    "explanation": "This Python project uses environment configuration. It is perfectly secure."
+                },
+                headers=headers,
+            )
+            assert comparison.status_code == 200, comparison.text
+            comparison_payload = comparison.json()
+            assert comparison_payload["snapshot_id"] == payload["snapshot_id"]
+            assert comparison_payload["commit_sha"] == "a" * 40
+            assert len(comparison_payload["results"]) == 2
+            assert comparison_payload["results"][1]["status"] == "cannot_verify"
+
+            explanation_history = client.get(
+                f"/api/v1/analysis/{repository_public_id}/explanations",
+                headers=headers,
+            )
+            assert explanation_history.status_code == 200, explanation_history.text
+            assert explanation_history.json()["items"][0]["comparison_id"] == comparison_payload["comparison_id"]
+
             with SessionLocal() as db:
                 saved = (
                     db.query(Finding)

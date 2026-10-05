@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { Icon } from "@/components/Icons";
 import { useAuth } from "@/context/AuthContext";
 import { apiRequest, ApiError } from "@/lib/api";
-import type { AnalysisResult, Repository, RepositoryList } from "@/lib/types";
+import type { AnalysisResult, ExplanationComparison, Repository, RepositoryList } from "@/lib/types";
 
 const score = (value: number | null) => value == null ? "—" : `${value.toFixed(2)}/100`;
 
@@ -14,6 +14,8 @@ export default function AnalysesPage() {
   const [selectedId, setSelectedId] = useState("");
   const [result, setResult] = useState<AnalysisResult | null>(null);
   const [history, setHistory] = useState<AnalysisResult[]>([]);
+  const [explanation, setExplanation] = useState("");
+  const [comparison, setComparison] = useState<ExplanationComparison | null>(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
 
@@ -57,6 +59,13 @@ export default function AnalysesPage() {
     } catch (error) { setMessage(error instanceof Error ? error.message : "Analysis could not be started"); }
     finally { setBusy(false); }
   }
+  async function compareExplanation() {
+    if (!selected || !accessToken || explanation.trim().length < 20) return;
+    setBusy(true); setMessage("");
+    try { setComparison(await apiRequest<ExplanationComparison>(`/analysis/${selected.repository_id}/explanation`, { method: "POST", body: JSON.stringify({ explanation }) }, accessToken)); }
+    catch (error) { setMessage(error instanceof Error ? error.message : "Explanation comparison could not be started"); }
+    finally { setBusy(false); }
+  }
 
   if (loading) return <main className="boot-screen"><span className="spinner" />Loading analysis workspace…</main>;
   return <><Head><title>Analyses | Inspectra</title></Head><main className="analysis-page">
@@ -70,6 +79,7 @@ export default function AnalysesPage() {
       {history.length > 1 && <section className="analysis-panel history-panel"><h2>Analysis history</h2><div>{history.map((item) => <button key={item.analysis_id} className={item.analysis_id === result.analysis_id ? "active" : ""} onClick={() => setResult(item)}><strong>{item.commit_sha?.slice(0, 10) ?? "Legacy"}</strong><span>{score(item.final_score)} · {item.risk_level}</span></button>)}</div></section>}
       {result.scoring?.critical_security_override && <div className="alert error">Critical-security override is active: the risk level is Critical regardless of the numeric final score.</div>}
       {limitations.length > 0 && <section className="analysis-panel limitations-panel"><h2>Coverage and limitations</h2><ul>{limitations.map((item, index) => <li key={`${item}-${index}`}>{item}</li>)}</ul></section>}
+      <section className="analysis-panel explanation-panel"><h2>Project explanation comparison</h2><p className="subtle">Describe what the project does. Inspectra compares statements with this exact repository snapshot; it is advisory only.</p><textarea value={explanation} onChange={(event) => setExplanation(event.target.value)} placeholder="Describe the technologies, features, and structure of this project…" /><button className="secondary-button" disabled={busy || explanation.trim().length < 20} onClick={() => void compareExplanation()}>Compare explanation</button>{comparison && <div className="comparison-list">{comparison.results.map((item, index) => <article key={`${item.statement}-${index}`}><span className={`comparison-${item.status}`}>{item.status.replaceAll("_", " ")}</span><strong>{item.statement}</strong><p>{item.evidence}</p></article>)}</div>}</section>
       <section className="analysis-panel"><h2>Findings and recommendations</h2>{result.findings.length ? <div className="finding-list">{result.findings.map((finding) => <article key={finding.finding_id}><span className={`severity ${finding.severity}`}>{finding.severity}</span><div><small>{finding.category?.replaceAll("_", " ")}</small><h3>{finding.title}</h3><p>{finding.description}</p><strong>Recommendation: </strong><p className="recommendation">{finding.recommendation}</p></div></article>)}</div> : <p className="subtle">No findings were recorded for this analysis.</p>}</section>
     </>}
   </main></>;

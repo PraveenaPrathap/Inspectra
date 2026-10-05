@@ -100,6 +100,9 @@ class Repository(Base):
     owner = relationship("User", back_populates="repositories")
     github_data = relationship("GitHubData", back_populates="repository", cascade="all, delete", uselist=False)
     analysis_results = relationship("AnalysisResult", back_populates="repository", cascade="all, delete")
+    explanation_comparisons = relationship(
+        "ExplanationComparison", back_populates="repository", cascade="all, delete"
+    )
     reports = relationship("Report", back_populates="repository", cascade="all, delete")
     snapshots = relationship(
         "RepositorySnapshot",
@@ -206,6 +209,9 @@ class RepositorySnapshot(Base):
         "Repository",
         back_populates="snapshots",
         foreign_keys=[repository_id],
+    )
+    explanation_comparisons = relationship(
+        "ExplanationComparison", back_populates="snapshot", cascade="all, delete"
     )
 
     __table_args__ = (
@@ -365,6 +371,22 @@ class Finding(Base):
     created_at = Column(DateTime(timezone=True), server_default=func.now())
 
     analysis_result = relationship("AnalysisResult", back_populates="findings")
+
+
+class ExplanationComparison(Base):
+    __tablename__ = "explanation_comparisons"
+
+    comparison_id = Column(Integer, primary_key=True, index=True)
+    repository_id = Column(Integer, ForeignKey("repositories.repository_id", ondelete="CASCADE"), nullable=False, index=True)
+    snapshot_id = Column(UUID(as_uuid=True), ForeignKey("repository_snapshots.id", ondelete="CASCADE"), nullable=False, index=True)
+    explanation_text = Column(Text, nullable=False)
+    results = Column(JSONB, nullable=False, default=list)
+    limitations = Column(JSONB, nullable=False, default=list)
+    created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+
+    __table_args__ = (Index("ix_explanation_comparisons_repository_snapshot", "repository_id", "snapshot_id"),)
+    repository = relationship("Repository", back_populates="explanation_comparisons")
+    snapshot = relationship("RepositorySnapshot", back_populates="explanation_comparisons", foreign_keys=[snapshot_id])
 
 
 class Report(Base):

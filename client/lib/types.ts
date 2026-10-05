@@ -109,3 +109,5 @@ export type AnalysisResult = {
   security?: { limitations?: string[] };
   scoring?: { critical_security_override?: boolean };
 };
+
+export type ExplanationComparison = { comparison_id: number; commit_sha: string | null; results: { statement: string; status: string; evidence: string }[]; limitations: string[]; };

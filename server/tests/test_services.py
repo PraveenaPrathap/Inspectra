@@ -9,6 +9,7 @@ if str(SERVER_ROOT) not in sys.path:
 
 from services.code_quality_service import evaluate_code_quality
 from services.contribution_service import evaluate_contribution
+from services.explanation_service import compare_explanation
 from services.github_service import parse_github_url
 from services.security_service import evaluate_security
 from services.scoring_service import calculate_final_score
@@ -143,6 +144,19 @@ class ServiceLayerTests(unittest.TestCase):
     def test_parse_github_url(self):
         owner, repo = parse_github_url("https://github.com/octo/repo")
         self.assertEqual((owner, repo), ("octo", "repo"))
+
+    def test_explanation_comparison_is_advisory_and_evidence_based(self):
+        snapshot = SimpleNamespace(
+            readme_text="A Python task manager with authentication.",
+            github_metadata={"description": "Task management application"},
+            file_tree={"entries": [{"path": "src/tasks.py"}]},
+            languages={"Python": 100},
+            commits=[],
+        )
+        result = compare_explanation("This Python task manager has authentication. It is perfectly secure.", snapshot)
+
+        self.assertEqual(result["results"][0]["status"], "supported")
+        self.assertEqual(result["results"][1]["status"], "cannot_verify")
 
     def test_evaluate_security(self):
         github_data = SimpleNamespace(

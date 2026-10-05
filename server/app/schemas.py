@@ -21,6 +21,10 @@ class RefreshRequest(BaseModel):
     refresh_token: str | None = None
 
 
+class ExplanationComparisonRequest(BaseModel):
+    explanation: str = Field(min_length=20, max_length=10_000)
+
+
 class ProfileUpdateRequest(BaseModel):
     name: str | None = Field(default=None, min_length=2, max_length=100)
     github_username: str | None = Field(
