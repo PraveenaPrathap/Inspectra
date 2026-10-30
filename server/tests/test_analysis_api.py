@@ -12,7 +12,7 @@ if str(SERVER_ROOT) not in sys.path:
 
 from app.database import SessionLocal
 from app.main import app
-from app.models import AuditEvent, Finding, Repository, RepositorySnapshot, User
+from app.models import AuditEvent, Finding, Report, Repository, RepositorySnapshot, User
 
 
 def test_contribution_findings_are_saved_and_returned():
@@ -141,6 +141,23 @@ def test_contribution_findings_are_saved_and_returned():
             assert explanation_history.status_code == 200, explanation_history.text
             assert explanation_history.json()["items"][0]["comparison_id"] == comparison_payload["comparison_id"]
 
+            report = client.post(
+                f"/api/v1/reports/{repository_public_id}/generate",
+                headers=headers,
+            )
+            assert report.status_code == 200, report.text
+            report_payload = report.json()
+            assert report_payload["analysis_id"] == payload["analysis_id"]
+            assert report_payload["content"]["evidence"]["commit_sha"] == "a" * 40
+            assert report_payload["content"]["explanation_comparison"] is not None
+
+            report_history = client.get(
+                f"/api/v1/reports/{repository_public_id}/history",
+                headers=headers,
+            )
+            assert report_history.status_code == 200, report_history.text
+            assert report_history.json()["items"][0]["report_id"] == report_payload["report_id"]
+
             with SessionLocal() as db:
                 saved = (
                     db.query(Finding)
@@ -153,6 +170,7 @@ def test_contribution_findings_are_saved_and_returned():
                     "code_quality",
                     "security",
                 }
+                assert db.query(Report).filter(Report.report_id == report_payload["report_id"]).one()
     finally:
         with SessionLocal() as db:
             user = db.query(User).filter(User.email == email).first()

@@ -4,25 +4,80 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
 from app.database import get_db
-from app.models import Report, User
+from app.models import AnalysisResult, ExplanationComparison, Report, User
 from services.auth_service import get_current_user
 from services.authorization_service import get_authorized_repository
+from services.report_service import build_report_content, build_report_summary
 
 router = APIRouter()
+
+
+def report_response(report: Report, repository_id: UUID) -> dict:
+    return {
+        "report_id": report.report_id,
+        "repository_id": repository_id,
+        "report_title": report.report_title,
+        "summary": report.summary,
+        "snapshot_id": str(report.snapshot_id) if report.snapshot_id else None,
+        "analysis_id": report.analysis_id,
+        "explanation_comparison_id": report.explanation_comparison_id,
+        "generated_date": report.generated_date,
+        "content": report.content,
+    }
+
+
+@router.post("/{repository_id}/generate")
+def generate_report(repository_id: UUID, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    repo = get_authorized_repository(repository_id, current_user, db)
+    analysis = (
+        db.query(AnalysisResult)
+        .filter(AnalysisResult.repository_id == repo.repository_id)
+        .order_by(AnalysisResult.analyzed_date.desc())
+        .first()
+    )
+    if not analysis:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Run an analysis before generating a report")
+    snapshot = analysis.snapshot or repo.latest_snapshot
+    comparison = None
+    if snapshot:
+        comparison = (
+            db.query(ExplanationComparison)
+            .filter(
+                ExplanationComparison.repository_id == repo.repository_id,
+                ExplanationComparison.snapshot_id == snapshot.id,
+            )
+            .order_by(ExplanationComparison.created_at.desc())
+            .first()
+        )
+    content = build_report_content(repo, analysis, snapshot, comparison)
+    report = Report(
+        repository_id=repo.repository_id,
+        snapshot_id=snapshot.id if snapshot else None,
+        analysis_id=analysis.analysis_id,
+        explanation_comparison_id=comparison.comparison_id if comparison else None,
+        report_title=f"Inspectra project report — {repo.owner_name}/{repo.repository_name}",
+        summary=build_report_summary(content),
+        content=content,
+    )
+    db.add(report)
+    db.commit()
+    db.refresh(report)
+    return report_response(report, repo.public_id)
 
 
 @router.get("/{repository_id}")
 def get_report(repository_id: UUID, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     repo = get_authorized_repository(repository_id, current_user, db)
 
-    report = db.query(Report).filter(Report.repository_id == repo.repository_id).first()
+    report = db.query(Report).filter(Report.repository_id == repo.repository_id).order_by(Report.generated_date.desc()).first()
     if not report:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Report not found")
 
-    return {
-        "report_id": report.report_id,
-        "repository_id": repo.public_id,
-        "report_title": report.report_title,
-        "summary": report.summary,
-        "generated_date": report.generated_date,
-    }
+    return report_response(report, repo.public_id)
+
+
+@router.get("/{repository_id}/history")
+def report_history(repository_id: UUID, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    repo = get_authorized_repository(repository_id, current_user, db)
+    reports = db.query(Report).filter(Report.repository_id == repo.repository_id).order_by(Report.generated_date.desc()).all()
+    return {"items": [report_response(report, repo.public_id) for report in reports]}

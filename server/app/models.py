@@ -394,9 +394,16 @@ class Report(Base):
 
     report_id = Column(Integer, primary_key=True, index=True)
     repository_id = Column(Integer, ForeignKey("repositories.repository_id", ondelete="CASCADE"), nullable=False)
+    snapshot_id = Column(UUID(as_uuid=True), ForeignKey("repository_snapshots.id", ondelete="SET NULL"), nullable=True, index=True)
+    analysis_id = Column(Integer, ForeignKey("analysis_results.analysis_id", ondelete="SET NULL"), nullable=True, index=True)
+    explanation_comparison_id = Column(Integer, ForeignKey("explanation_comparisons.comparison_id", ondelete="SET NULL"), nullable=True, index=True)
 
     report_title = Column(String(200), nullable=True)
     summary = Column(Text, nullable=True)
+    content = Column(JSONB, nullable=False, default=dict)
     generated_date = Column(DateTime(timezone=True), server_default=func.now())
 
     repository = relationship("Repository", back_populates="reports")
+    snapshot = relationship("RepositorySnapshot", foreign_keys=[snapshot_id])
+    analysis = relationship("AnalysisResult", foreign_keys=[analysis_id])
+    explanation_comparison = relationship("ExplanationComparison", foreign_keys=[explanation_comparison_id])

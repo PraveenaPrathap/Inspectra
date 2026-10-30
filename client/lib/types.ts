@@ -111,3 +111,24 @@ export type AnalysisResult = {
 };
 
 export type ExplanationComparison = { comparison_id: number; commit_sha: string | null; results: { statement: string; status: string; evidence: string }[]; limitations: string[]; };
+
+export type ReportContent = {
+  evidence: { repository_url: string; repository_name: string; owner_name: string; default_branch: string | null; commit_sha: string | null; collected_at: string | null; };
+  scores: { final: number | null; contribution: number | null; code_quality: number | null; security: number | null; risk_level: string | null; };
+  findings: Omit<Finding, "finding_id">[];
+  recommendations: string[];
+  explanation_comparison: { explanation: string; results: { statement: string; status: string; evidence: string }[]; limitations: string[]; } | null;
+  limitations: string[];
+};
+
+export type ProjectReport = {
+  report_id: number;
+  repository_id: string;
+  report_title: string;
+  summary: string;
+  snapshot_id: string | null;
+  analysis_id: number | null;
+  explanation_comparison_id: number | null;
+  generated_date: string | null;
+  content: ReportContent;
+};

@@ -1,6 +1,7 @@
 import pathlib
 import sys
 import unittest
+from datetime import datetime, timezone
 from types import SimpleNamespace
 
 SERVER_ROOT = pathlib.Path(__file__).resolve().parents[1]
@@ -10,6 +11,7 @@ if str(SERVER_ROOT) not in sys.path:
 from services.code_quality_service import evaluate_code_quality
 from services.contribution_service import evaluate_contribution
 from services.explanation_service import compare_explanation
+from services.report_service import build_report_content, build_report_summary
 from services.github_service import parse_github_url
 from services.security_service import evaluate_security
 from services.scoring_service import calculate_final_score
@@ -157,6 +159,30 @@ class ServiceLayerTests(unittest.TestCase):
 
         self.assertEqual(result["results"][0]["status"], "supported")
         self.assertEqual(result["results"][1]["status"], "cannot_verify")
+
+    def test_report_content_is_bound_to_analysis_and_snapshot(self):
+        repository = SimpleNamespace(
+            repository_url="https://github.com/example/project",
+            repository_name="project",
+            owner_name="example",
+            default_branch="main",
+        )
+        snapshot = SimpleNamespace(
+            commit_sha="a" * 40,
+            default_branch="main",
+            collected_at=datetime(2026, 10, 5, tzinfo=timezone.utc),
+        )
+        analysis = SimpleNamespace(
+            final_score=82, contribution_score=80, code_quality_score=85,
+            security_score=78, risk_level="Medium",
+            findings=[SimpleNamespace(finding_id=1, severity="medium", category="security", title="Check config", description="Review settings", recommendation="Use environment variables")],
+        )
+        content = build_report_content(repository, analysis, snapshot, None)
+
+        self.assertEqual(content["evidence"]["commit_sha"], "a" * 40)
+        self.assertEqual(content["scores"]["final"], 82.0)
+        self.assertEqual(content["recommendations"], ["Use environment variables"])
+        self.assertIn("82.0/100", build_report_summary(content))
 
     def test_evaluate_security(self):
         github_data = SimpleNamespace(
