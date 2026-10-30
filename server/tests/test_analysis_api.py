@@ -17,6 +17,7 @@ from app.models import AuditEvent, Finding, Report, Repository, RepositorySnapsh
 
 def test_contribution_findings_are_saved_and_returned():
     email = f"analysis-api-{uuid.uuid4().hex}@example.com"
+    reviewer_email = f"reviewer-api-{uuid.uuid4().hex}@example.com"
     repository_public_id = None
     try:
         with TestClient(app) as client:
@@ -151,6 +152,44 @@ def test_contribution_findings_are_saved_and_returned():
             assert report_payload["content"]["evidence"]["commit_sha"] == "a" * 40
             assert report_payload["content"]["explanation_comparison"] is not None
 
+            reviewer_registration = client.post(
+                "/api/v1/auth/register",
+                json={
+                    "name": "Report Reviewer",
+                    "email": reviewer_email,
+                    "password": "ReviewerPassword123!",
+                    "password_confirmation": "ReviewerPassword123!",
+                },
+            )
+            assert reviewer_registration.status_code == 201, reviewer_registration.text
+            reviewer_headers = {
+                "Authorization": f"Bearer {reviewer_registration.json()['access_token']}"
+            }
+            with SessionLocal() as db:
+                reviewer = db.query(User).filter(User.email == reviewer_email).one()
+                reviewer.role = "reviewer"
+                db.commit()
+
+            submitted = client.post(
+                f"/api/v1/reports/{repository_public_id}/submit",
+                headers=headers,
+            )
+            assert submitted.status_code == 200, submitted.text
+            assert submitted.json()["status"] == "submitted"
+
+            review_queue = client.get("/api/v1/reviews/queue", headers=reviewer_headers)
+            assert review_queue.status_code == 200, review_queue.text
+            assert review_queue.json()["items"][0]["report_id"] == report_payload["report_id"]
+
+            decision = client.post(
+                f"/api/v1/reviews/{report_payload['report_id']}/decision",
+                json={"decision": "approved", "comment": "Evidence and report reviewed."},
+                headers=reviewer_headers,
+            )
+            assert decision.status_code == 200, decision.text
+            assert decision.json()["status"] == "approved"
+            assert decision.json()["reviewed_by"] == "Report Reviewer"
+
             report_history = client.get(
                 f"/api/v1/reports/{repository_public_id}/history",
                 headers=headers,
@@ -173,6 +212,9 @@ def test_contribution_findings_are_saved_and_returned():
                 assert db.query(Report).filter(Report.report_id == report_payload["report_id"]).one()
     finally:
         with SessionLocal() as db:
+            reviewer = db.query(User).filter(User.email == reviewer_email).first()
+            if reviewer:
+                db.delete(reviewer)
             user = db.query(User).filter(User.email == email).first()
             if user:
                 db.query(AuditEvent).filter(

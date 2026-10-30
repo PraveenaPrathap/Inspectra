@@ -13,6 +13,7 @@ from routes.github_routes import router as github_router
 from routes.job_routes import router as job_router
 from routes.analysis_routes import router as analysis_router
 from routes.report_routes import router as report_router
+from routes.review_routes import router as review_router
 
 settings = get_settings()
 
@@ -71,6 +72,11 @@ app.include_router(
     report_router,
     prefix=f"{settings.api_v1_prefix}/reports",
     tags=["reports"],
+)
+app.include_router(
+    review_router,
+    prefix=f"{settings.api_v1_prefix}/reviews",
+    tags=["reviews"],
 )
 
 @app.get("/health")

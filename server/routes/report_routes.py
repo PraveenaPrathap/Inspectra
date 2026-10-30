@@ -4,9 +4,10 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
 from app.database import get_db
-from app.models import AnalysisResult, ExplanationComparison, Report, User
-from services.auth_service import get_current_user
-from services.authorization_service import get_authorized_repository
+from app.models import AnalysisResult, ExplanationComparison, Report, Repository, User
+from app.schemas import ReviewDecisionRequest
+from services.auth_service import add_audit_event, get_current_user, utc_now
+from services.authorization_service import get_authorized_repository, require_roles
 from services.report_service import build_report_content, build_report_summary
 
 router = APIRouter()
@@ -21,6 +22,11 @@ def report_response(report: Report, repository_id: UUID) -> dict:
         "snapshot_id": str(report.snapshot_id) if report.snapshot_id else None,
         "analysis_id": report.analysis_id,
         "explanation_comparison_id": report.explanation_comparison_id,
+        "status": report.status,
+        "submitted_at": report.submitted_at,
+        "reviewed_at": report.reviewed_at,
+        "review_comment": report.review_comment,
+        "reviewed_by": report.reviewed_by.name if report.reviewed_by else None,
         "generated_date": report.generated_date,
         "content": report.content,
     }
@@ -81,3 +87,41 @@ def report_history(repository_id: UUID, current_user: User = Depends(get_current
     repo = get_authorized_repository(repository_id, current_user, db)
     reports = db.query(Report).filter(Report.repository_id == repo.repository_id).order_by(Report.generated_date.desc()).all()
     return {"items": [report_response(report, repo.public_id) for report in reports]}
+
+
+@router.post("/{repository_id}/submit")
+def submit_report_for_review(
+    repository_id: UUID,
+    current_user: User = Depends(require_roles("developer")),
+    db: Session = Depends(get_db),
+):
+    repo = get_authorized_repository(repository_id, current_user, db)
+    report = (
+        db.query(Report)
+        .filter(Report.repository_id == repo.repository_id)
+        .order_by(Report.generated_date.desc())
+        .first()
+    )
+    if not report:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Generate a report before submitting it for review")
+    if report.status == "submitted":
+        return report_response(report, repo.public_id)
+    if report.status in {"approved", "rejected"}:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Generate a new report version before submitting after a final decision")
+    report.status = "submitted"
+    report.submitted_at = utc_now()
+    report.reviewed_by_user_id = None
+    report.review_comment = None
+    report.reviewed_at = None
+    add_audit_event(
+        db,
+        action="report.submit",
+        outcome="success",
+        actor_user=current_user,
+        resource_type="report",
+        resource_id=str(report.report_id),
+        metadata={"repository_id": str(repo.public_id)},
+    )
+    db.commit()
+    db.refresh(report)
+    return report_response(report, repo.public_id)

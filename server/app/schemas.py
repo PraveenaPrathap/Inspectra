@@ -1,4 +1,5 @@
 from datetime import datetime
+from typing import Literal
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, model_validator
@@ -23,6 +24,17 @@ class RefreshRequest(BaseModel):
 
 class ExplanationComparisonRequest(BaseModel):
     explanation: str = Field(min_length=20, max_length=10_000)
+
+
+class ReviewDecisionRequest(BaseModel):
+    decision: Literal["approved", "rejected", "changes_requested"]
+    comment: str = Field(default="", max_length=4_000)
+
+    @model_validator(mode="after")
+    def decision_comment_is_present(self):
+        if self.decision in {"rejected", "changes_requested"} and not self.comment.strip():
+            raise ValueError("A comment is required when rejecting a report or requesting changes")
+        return self
 
 
 class ProfileUpdateRequest(BaseModel):

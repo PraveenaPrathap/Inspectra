@@ -401,9 +401,22 @@ class Report(Base):
     report_title = Column(String(200), nullable=True)
     summary = Column(Text, nullable=True)
     content = Column(JSONB, nullable=False, default=dict)
+    status = Column(String(30), nullable=False, default="draft", server_default=text("'draft'"))
+    submitted_at = Column(DateTime(timezone=True), nullable=True)
+    reviewed_by_user_id = Column(Integer, ForeignKey("users.user_id", ondelete="SET NULL"), nullable=True, index=True)
+    review_comment = Column(Text, nullable=True)
+    reviewed_at = Column(DateTime(timezone=True), nullable=True)
     generated_date = Column(DateTime(timezone=True), server_default=func.now())
 
     repository = relationship("Repository", back_populates="reports")
     snapshot = relationship("RepositorySnapshot", foreign_keys=[snapshot_id])
     analysis = relationship("AnalysisResult", foreign_keys=[analysis_id])
     explanation_comparison = relationship("ExplanationComparison", foreign_keys=[explanation_comparison_id])
+    reviewed_by = relationship("User", foreign_keys=[reviewed_by_user_id])
+
+    __table_args__ = (
+        CheckConstraint(
+            "status IN ('draft', 'submitted', 'approved', 'rejected', 'changes_requested')",
+            name="ck_reports_status",
+        ),
+    )

@@ -1,4 +1,5 @@
 import Head from "next/head";
+import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { Icon } from "@/components/Icons";
 import { useAuth } from "@/context/AuthContext";
@@ -129,10 +130,7 @@ function ReviewerDashboard() {
           </div>
           <nav>
             <p>HR workspace</p>
-            <button className="active"><Icon name="check" />Reports</button>
-            <button><Icon name="users" />Candidates</button>
-            <button><Icon name="activity" />Review queue</button>
-            <button><Icon name="branch" />History</button>
+            <Link href="/reviews" className="sidebar-link active"><Icon name="check" />Review queue</Link>
           </nav>
           <div className="sidebar-note">
             <Icon name="check" size={17} />

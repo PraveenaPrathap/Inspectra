@@ -129,6 +129,18 @@ export type ProjectReport = {
   snapshot_id: string | null;
   analysis_id: number | null;
   explanation_comparison_id: number | null;
+  status: "draft" | "submitted" | "approved" | "rejected" | "changes_requested";
+  submitted_at: string | null;
+  reviewed_at: string | null;
+  review_comment: string | null;
+  reviewed_by: string | null;
   generated_date: string | null;
   content: ReportContent;
+};
+
+export type ReviewReport = Omit<ProjectReport, "repository_id"> & {
+  repository_id: string;
+  repository_name: string;
+  owner_name: string;
+  developer_name: string;
 };
