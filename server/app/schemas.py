@@ -37,6 +37,17 @@ class ReviewDecisionRequest(BaseModel):
         return self
 
 
+class AdminUserUpdateRequest(BaseModel):
+    role: Literal["developer", "reviewer", "administrator"] | None = None
+    status: Literal["active", "inactive"] | None = None
+
+    @model_validator(mode="after")
+    def at_least_one_change_is_present(self):
+        if self.role is None and self.status is None:
+            raise ValueError("Provide a role or status change")
+        return self
+
+
 class ProfileUpdateRequest(BaseModel):
     name: str | None = Field(default=None, min_length=2, max_length=100)
     github_username: str | None = Field(

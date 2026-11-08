@@ -14,6 +14,7 @@ from routes.job_routes import router as job_router
 from routes.analysis_routes import router as analysis_router
 from routes.report_routes import router as report_router
 from routes.review_routes import router as review_router
+from routes.admin_routes import router as admin_router
 
 settings = get_settings()
 
@@ -77,6 +78,11 @@ app.include_router(
     review_router,
     prefix=f"{settings.api_v1_prefix}/reviews",
     tags=["reviews"],
+)
+app.include_router(
+    admin_router,
+    prefix=f"{settings.api_v1_prefix}/admin",
+    tags=["admin"],
 )
 
 @app.get("/health")

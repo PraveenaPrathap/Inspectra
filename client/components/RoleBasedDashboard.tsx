@@ -206,12 +206,8 @@ function AdministratorDashboard() {
           </div>
           <nav>
             <p>Administrator tools</p>
-            <button className="active"><Icon name="users" />Overview</button>
-            <button><Icon name="shield" />Roles</button>
-            <button><Icon name="repository" />Repositories</button>
-            <button><Icon name="activity" />Jobs</button>
-            <button><Icon name="check" />Reports</button>
-            <button><Icon name="code" />Audit logs</button>
+            <Link href="/admin" className="sidebar-link active"><Icon name="users" />System management</Link>
+            <Link href="/reviews" className="sidebar-link"><Icon name="check" />Review queue</Link>
           </nav>
           <div className="sidebar-note">
             <Icon name="check" size={17} />

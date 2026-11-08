@@ -144,3 +144,14 @@ export type ReviewReport = Omit<ProjectReport, "repository_id"> & {
   owner_name: string;
   developer_name: string;
 };
+
+export type AdminOverview = {
+  users: { total: number; developers: number; reviewers: number; administrators: number; inactive: number; };
+  repositories: { total: number; ready: number; in_progress: number; failed: number; };
+  reports: { total: number; submitted: number; approved: number; changes_requested: number; rejected: number; };
+  jobs: { active: number; failed: number; };
+};
+
+export type AdminUser = Pick<User, "user_id" | "name" | "email" | "role" | "status" | "created_at">;
+export type AdminJob = { job_id: string; job_type: string; status: string; progress_percent: number; stage: string | null; error_code: string | null; created_at: string; repository_id: string | null; };
+export type AdminAuditEvent = { id: string; action: string; outcome: string; resource_type: string; resource_id: string | null; actor_name: string | null; created_at: string; };
