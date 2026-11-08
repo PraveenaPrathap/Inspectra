@@ -127,6 +127,7 @@ def register(
             name=form_data.name,
             email=form_data.email,
             password=form_data.password,
+            role=form_data.role,
         )
         _, refresh_token, access_token = create_session(
             db,
@@ -140,6 +141,7 @@ def register(
             outcome="success",
             actor_user=user,
             resource_id=str(user.public_id),
+            metadata={"role": form_data.role},
             request_id=request_id(request),
             ip_address=request_ip(request),
         )

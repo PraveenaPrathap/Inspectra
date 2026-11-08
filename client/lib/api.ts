@@ -52,7 +52,10 @@ export async function apiRequest<T>(
     return response.json() as Promise<T>;
   }
 
-  if (response.status === 401 && allowRefresh && path !== "/auth/refresh") {
+  // Login, registration, logout, and refresh have their own authentication
+  // behaviour. Retrying a failed login with a missing refresh cookie hides the
+  // useful "Invalid credentials" response behind "Refresh token required".
+  if (response.status === 401 && allowRefresh && !path.startsWith("/auth/")) {
     // Use a global shared promise to avoid parallel refresh requests
     const REFRESH_KEY = "__inspectra_refresh_promise__";
     // @ts-ignore

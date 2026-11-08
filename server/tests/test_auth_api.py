@@ -45,6 +45,47 @@ def bearer(token: str) -> dict[str, str]:
     return {"Authorization": f"Bearer {token}"}
 
 
+def test_registration_allows_developer_or_reviewer_but_not_administrator():
+    suffix = uuid.uuid4().hex
+    reviewer_email = f"reviewer-signup-{suffix}@example.com"
+    administrator_email = f"administrator-signup-{suffix}@example.com"
+    try:
+        with TestClient(app) as client:
+            reviewer = client.post(
+                "/api/v1/auth/register",
+                json={
+                    "name": "HR Reviewer",
+                    "email": reviewer_email,
+                    "password": "ReviewerSignup123!",
+                    "password_confirmation": "ReviewerSignup123!",
+                    "role": "reviewer",
+                },
+            )
+            assert reviewer.status_code == 201, reviewer.text
+            assert reviewer.json()["user"]["role"] == "reviewer"
+
+            administrator = client.post(
+                "/api/v1/auth/register",
+                json={
+                    "name": "Unsafe Administrator",
+                    "email": administrator_email,
+                    "password": "AdministratorSignup123!",
+                    "password_confirmation": "AdministratorSignup123!",
+                    "role": "administrator",
+                },
+            )
+            assert administrator.status_code == 422
+    finally:
+        with SessionLocal() as db:
+            users = db.query(User).filter(User.email.in_([reviewer_email, administrator_email])).all()
+            if users:
+                ids = [user.user_id for user in users]
+                db.query(AuditEvent).filter(AuditEvent.actor_user_id.in_(ids)).delete(synchronize_session=False)
+                for user in users:
+                    db.delete(user)
+                db.commit()
+
+
 def test_registration_session_rotation_profile_password_and_logout(auth_user):
     with TestClient(app) as client:
         registration = client.post(

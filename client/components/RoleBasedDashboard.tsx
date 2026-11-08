@@ -17,6 +17,10 @@ function DashboardCard({ title, value, note }: { title: string; value: string; n
   );
 }
 
+function SidebarProfile({ name, role, onLogout }: { name: string; role: string; onLogout: () => void }) {
+  return <div className="profile"><span>{name.slice(0, 1).toUpperCase()}</span><p><strong>{name}</strong><small>{role === "reviewer" ? "HR reviewer" : role}</small></p><div className="profile-actions"><Link href="/account" className="secondary-button"><Icon name="shield" size={18} />Account</Link><button onClick={onLogout} title="Sign out"><Icon name="logout" size={18} /></button></div></div>;
+}
+
 function RoleBanner({ role }: { role: string }) {
   const copy =
     role === "reviewer"
@@ -107,7 +111,7 @@ function useRepositorySummary(accessToken: string | null) {
 }
 
 function ReviewerDashboard() {
-  const { accessToken } = useAuth();
+  const { accessToken, user, logout } = useAuth();
   const { repositories, loading, error } = useRepositorySummary(accessToken);
 
   const summary = useMemo(() => {
@@ -136,6 +140,7 @@ function ReviewerDashboard() {
             <Icon name="check" size={17} />
             <p><strong>Review only</strong>Inspect evidence and scorecards without changing repository data.</p>
           </div>
+          {user && <SidebarProfile name={user.name} role={user.role} onLogout={() => void logout()} />}
         </aside>
         <main className="workspace">
           <RoleBanner role="reviewer" />
@@ -183,7 +188,7 @@ function ReviewerDashboard() {
 }
 
 function AdministratorDashboard() {
-  const { accessToken } = useAuth();
+  const { accessToken, user, logout } = useAuth();
   const { repositories, loading, error } = useRepositorySummary(accessToken);
 
   const summary = useMemo(() => {
@@ -213,6 +218,7 @@ function AdministratorDashboard() {
             <Icon name="check" size={17} />
             <p><strong>System oversight</strong>Monitor intake, collection progress, and repository status across Inspectra.</p>
           </div>
+          {user && <SidebarProfile name={user.name} role={user.role} onLogout={() => void logout()} />}
         </aside>
         <main className="workspace">
           <RoleBanner role="administrator" />

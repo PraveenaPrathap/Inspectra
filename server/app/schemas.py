@@ -10,6 +10,7 @@ class RegisterRequest(BaseModel):
     email: EmailStr
     password: str = Field(min_length=12, max_length=128)
     password_confirmation: str = Field(min_length=12, max_length=128)
+    role: Literal["developer", "reviewer"] = "developer"
 
     @model_validator(mode="after")
     def passwords_match(self):
