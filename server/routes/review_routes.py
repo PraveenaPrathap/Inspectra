@@ -24,6 +24,7 @@ def review_response(report: Report) -> dict:
         "summary": report.summary,
         "status": report.status,
         "submitted_at": report.submitted_at,
+        "assigned_reviewer": report.assigned_reviewer.name if report.assigned_reviewer else None,
         "reviewed_at": report.reviewed_at,
         "review_comment": report.review_comment,
         "reviewed_by": report.reviewed_by.name if report.reviewed_by else None,
@@ -38,6 +39,8 @@ def get_reviewable_report(report_id: int, current_user: User, db: Session) -> Re
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Submitted report not found")
     if report.repository.user_id == current_user.user_id:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="You cannot review your own report")
+    if current_user.role == "reviewer" and report.assigned_reviewer_user_id != current_user.user_id:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="This report is assigned to another HR reviewer")
     return report
 
 
@@ -48,9 +51,21 @@ def review_queue(
 ):
     query = db.query(Report).join(Repository).filter(Report.status == "submitted")
     if current_user.role == "reviewer":
-        query = query.filter(Repository.user_id != current_user.user_id)
+        query = query.filter(
+            Repository.user_id != current_user.user_id,
+            Report.assigned_reviewer_user_id == current_user.user_id,
+        )
     reports = query.order_by(Report.submitted_at.asc(), Report.report_id.asc()).all()
     return {"items": [review_response(report) for report in reports]}
+
+
+@router.get("/reviewers")
+def available_reviewers(
+    _: User = Depends(require_roles("developer")),
+    db: Session = Depends(get_db),
+):
+    reviewers = db.query(User).filter(User.role == "reviewer", User.status == "active").order_by(User.name.asc()).all()
+    return {"items": [{"user_id": user.public_id, "name": user.name, "email": user.email} for user in reviewers]}
 
 
 @router.get("/{report_id}")

@@ -159,19 +159,16 @@ def test_contribution_findings_are_saved_and_returned():
                     "email": reviewer_email,
                     "password": "ReviewerPassword123!",
                     "password_confirmation": "ReviewerPassword123!",
+                    "role": "reviewer",
                 },
             )
             assert reviewer_registration.status_code == 201, reviewer_registration.text
             reviewer_headers = {
                 "Authorization": f"Bearer {reviewer_registration.json()['access_token']}"
             }
-            with SessionLocal() as db:
-                reviewer = db.query(User).filter(User.email == reviewer_email).one()
-                reviewer.role = "reviewer"
-                db.commit()
-
             submitted = client.post(
                 f"/api/v1/reports/{repository_public_id}/submit",
+                json={"reviewer_id": reviewer_registration.json()["user"]["user_id"]},
                 headers=headers,
             )
             assert submitted.status_code == 200, submitted.text

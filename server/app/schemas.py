@@ -38,6 +38,10 @@ class ReviewDecisionRequest(BaseModel):
         return self
 
 
+class ReportSubmissionRequest(BaseModel):
+    reviewer_id: UUID
+
+
 class AdminUserUpdateRequest(BaseModel):
     role: Literal["developer", "reviewer", "administrator"] | None = None
     status: Literal["active", "inactive"] | None = None

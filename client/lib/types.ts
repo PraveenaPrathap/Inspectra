@@ -131,12 +131,16 @@ export type ProjectReport = {
   explanation_comparison_id: number | null;
   status: "draft" | "submitted" | "approved" | "rejected" | "changes_requested";
   submitted_at: string | null;
+  assigned_reviewer_id: string | null;
+  assigned_reviewer: string | null;
   reviewed_at: string | null;
   review_comment: string | null;
   reviewed_by: string | null;
   generated_date: string | null;
   content: ReportContent;
 };
+
+export type ReviewerOption = { user_id: string; name: string; email: string; };
 
 export type ReviewReport = Omit<ProjectReport, "repository_id"> & {
   repository_id: string;

@@ -403,6 +403,7 @@ class Report(Base):
     content = Column(JSONB, nullable=False, default=dict)
     status = Column(String(30), nullable=False, default="draft", server_default=text("'draft'"))
     submitted_at = Column(DateTime(timezone=True), nullable=True)
+    assigned_reviewer_user_id = Column(Integer, ForeignKey("users.user_id", ondelete="SET NULL"), nullable=True, index=True)
     reviewed_by_user_id = Column(Integer, ForeignKey("users.user_id", ondelete="SET NULL"), nullable=True, index=True)
     review_comment = Column(Text, nullable=True)
     reviewed_at = Column(DateTime(timezone=True), nullable=True)
@@ -413,6 +414,7 @@ class Report(Base):
     analysis = relationship("AnalysisResult", foreign_keys=[analysis_id])
     explanation_comparison = relationship("ExplanationComparison", foreign_keys=[explanation_comparison_id])
     reviewed_by = relationship("User", foreign_keys=[reviewed_by_user_id])
+    assigned_reviewer = relationship("User", foreign_keys=[assigned_reviewer_user_id])
 
     __table_args__ = (
         CheckConstraint(
