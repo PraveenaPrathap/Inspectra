@@ -41,7 +41,7 @@ export default function ReportsPage() {
   }, [accessToken, user?.role]);
 
   async function generate() {
-    if (!selected || !accessToken || !reviewerId) return;
+    if (!selected || !accessToken) return;
     setBusy(true); setMessage("");
     try { setReport(await apiRequest<ProjectReport>(`/reports/${selected.repository_id}/generate`, { method: "POST" }, accessToken)); }
     catch (error) { setMessage(error instanceof Error ? error.message : "Report could not be generated"); }

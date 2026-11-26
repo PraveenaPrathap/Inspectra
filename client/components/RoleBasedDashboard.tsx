@@ -135,6 +135,7 @@ function ReviewerDashboard() {
           <nav>
             <p>HR workspace</p>
             <Link href="/reviews" className="sidebar-link active"><Icon name="check" />Review queue</Link>
+            <Link href="/external-evaluations" className="sidebar-link"><Icon name="repository" />External evaluation</Link>
           </nav>
           <div className="sidebar-note">
             <Icon name="check" size={17} />
@@ -161,6 +162,11 @@ function ReviewerDashboard() {
               <article>
                 <h3>Evaluate evidence</h3>
                 <p>Open candidate repositories and review the collected commit history, branches, pull requests, and README.</p>
+              </article>
+              <article>
+                <h3>Evaluate external repository</h3>
+                <p>Add a candidate’s public GitHub URL, collect fresh evidence, and run Inspectra analysis yourself.</p>
+                <Link className="text-link" href="/external-evaluations">Open external evaluation →</Link>
               </article>
               <article>
                 <h3>Approve submissions</h3>
