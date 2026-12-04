@@ -15,6 +15,9 @@ from routes.analysis_routes import router as analysis_router
 from routes.report_routes import router as report_router
 from routes.review_routes import router as review_router
 from routes.admin_routes import router as admin_router
+from routes.public_routes import router as public_router
+from routes.opportunity_routes import router as opportunity_router
+from routes.notification_routes import router as notification_router
 
 settings = get_settings()
 
@@ -38,6 +41,21 @@ app.add_middleware(
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
+)
+app.include_router(
+    opportunity_router,
+    prefix=f"{settings.api_v1_prefix}/opportunities",
+    tags=["opportunities"],
+)
+app.include_router(
+    notification_router,
+    prefix=f"{settings.api_v1_prefix}/notifications",
+    tags=["notifications"],
+)
+app.include_router(
+    public_router,
+    prefix=f"{settings.api_v1_prefix}/public",
+    tags=["public"],
 )
 app.include_router(
     auth_router,
