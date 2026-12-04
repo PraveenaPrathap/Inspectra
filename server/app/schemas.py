@@ -6,17 +6,54 @@ from pydantic import BaseModel, ConfigDict, EmailStr, Field, model_validator
 
 
 class RegisterRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
     name: str = Field(min_length=2, max_length=100)
     email: EmailStr
     password: str = Field(min_length=12, max_length=128)
     password_confirmation: str = Field(min_length=12, max_length=128)
-    role: Literal["developer", "reviewer"] = "developer"
 
     @model_validator(mode="after")
     def passwords_match(self):
         if self.password != self.password_confirmation:
             raise ValueError("Passwords do not match")
         return self
+
+
+class HRRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    name: str = Field(min_length=2, max_length=100)
+    email: EmailStr
+    password: str = Field(min_length=12, max_length=128)
+    password_confirmation: str = Field(min_length=12, max_length=128)
+
+    @model_validator(mode="after")
+    def passwords_match(self):
+        if self.password != self.password_confirmation:
+            raise ValueError("Passwords do not match")
+        return self
+
+
+class QuickCheckRequest(BaseModel):
+    github_url: str = Field(min_length=1, max_length=500)
+
+
+class RecruitmentJobRequest(BaseModel):
+    title: str = Field(min_length=3, max_length=160)
+    company_name: str = Field(min_length=2, max_length=160)
+    location: str | None = Field(default=None, max_length=160)
+    description: str = Field(min_length=20, max_length=8_000)
+
+
+class JobApplicationRequest(BaseModel):
+    cv_url: str = Field(min_length=5, max_length=2_000)
+    portfolio_url: str | None = Field(default=None, max_length=2_000)
+    cover_note: str | None = Field(default=None, max_length=4_000)
+    repository_ids: list[UUID] = Field(min_length=1, max_length=5)
+
+
+class ApplicationDecisionRequest(BaseModel):
+    decision: Literal["interview_invited", "rejected"]
+    reviewer_note: str = Field(default="", max_length=4_000)
 
 
 class RefreshRequest(BaseModel):
@@ -44,7 +81,7 @@ class ReportSubmissionRequest(BaseModel):
 
 class AdminUserUpdateRequest(BaseModel):
     role: Literal["developer", "reviewer", "administrator"] | None = None
-    status: Literal["active", "inactive"] | None = None
+    status: Literal["pending", "active", "inactive"] | None = None
 
     @model_validator(mode="after")
     def at_least_one_change_is_present(self):
