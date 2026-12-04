@@ -4,14 +4,11 @@ import { useRouter } from "next/router";
 import { useAuth } from "@/context/AuthContext";
 import { Icon } from "@/components/Icons";
 
-type RegistrationRole = "developer" | "reviewer";
-
-const initialState: { name: string; email: string; password: string; passwordConfirmation: string; role: RegistrationRole } = {
+const initialState: { name: string; email: string; password: string; passwordConfirmation: string } = {
   name: "",
   email: "",
   password: "",
   passwordConfirmation: "",
-  role: "developer",
 };
 
 export function AuthScreen() {
@@ -87,7 +84,6 @@ export function AuthScreen() {
           email: formState.email,
           password: formState.password,
           password_confirmation: formState.passwordConfirmation,
-          role: formState.role,
         });
       }
       router.push("/");
@@ -127,7 +123,7 @@ export function AuthScreen() {
             </div>
             <form id="auth-form" onSubmit={submit} className="stack-form" noValidate>
               {mode === "register" && (
-                <><fieldset className="role-choice"><legend>Choose your workspace</legend><button type="button" className={formState.role === "developer" ? "active" : ""} onClick={() => setFormState((current) => ({ ...current, role: "developer" }))}><Icon name="code" size={18} /><span><strong>Developer</strong><small>Submit repositories, run analysis, and create reports.</small></span></button><button type="button" className={formState.role === "reviewer" ? "active" : ""} onClick={() => setFormState((current) => ({ ...current, role: "reviewer" }))}><Icon name="check" size={18} /><span><strong>HR reviewer</strong><small>Review submitted reports and record decisions.</small></span></button></fieldset><p className="role-note"><Icon name="shield" size={15} />Administrator access is assigned by an existing administrator to keep the system secure.</p><label htmlFor="name">Full name
+                <><p className="role-note"><Icon name="shield" size={15} />Create one common Inspectra account. Students, developers, and lecturers use the same workspace.</p><label htmlFor="name">Full name
                   <input id="name" name="name" value={formState.name} onChange={handleChange} minLength={2} maxLength={100} placeholder="Your name" autoComplete="name" required aria-required="true" aria-invalid={!!fieldErrors.name} aria-describedby={fieldErrors.name ? "name-error" : undefined} />
                   {fieldErrors.name && <span className="field-error" id="name-error">{fieldErrors.name}</span>}
                 </label></>
