@@ -9,7 +9,6 @@ type Registration = {
   email: string;
   password: string;
   password_confirmation: string;
-  role: "developer" | "reviewer";
 };
 
 type AuthValue = {
@@ -42,7 +41,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         setAccessToken(null);
         setUser(null);
         try {
-          if (router.asPath !== "/") {
+          if (!["/", "/auth", "/hr", "/opportunities"].includes(router.asPath)) {
             router.push("/");
           }
         } catch {}
@@ -59,7 +58,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         toast.show("Session expired — please sign in again");
       } catch {}
       try {
-        if (router.asPath !== "/") {
+        if (!["/", "/auth", "/hr", "/opportunities"].includes(router.asPath)) {
           router.push("/");
         }
       } catch {}
