@@ -101,13 +101,14 @@ def create_user(
     email: str,
     password: str,
     role: str = "developer",
+    user_status: str = "active",
 ) -> User:
     user = User(
         name=name.strip(),
         email=normalize_email(email),
         password_hash=get_password_hash(password),
         role=role,
-        status="active",
+        status=user_status,
     )
     db.add(user)
     db.flush()
