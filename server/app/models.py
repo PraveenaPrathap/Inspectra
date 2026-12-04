@@ -55,7 +55,7 @@ class User(Base):
             name="ck_users_role",
         ),
         CheckConstraint(
-            "status IN ('active', 'inactive')",
+            "status IN ('pending', 'active', 'inactive')",
             name="ck_users_status",
         ),
         CheckConstraint(
@@ -422,3 +422,73 @@ class Report(Base):
             name="ck_reports_status",
         ),
     )
+
+
+class RecruitmentJob(Base):
+    __tablename__ = "recruitment_jobs"
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    hr_user_id = Column(Integer, ForeignKey("users.user_id", ondelete="CASCADE"), nullable=False, index=True)
+    title = Column(String(160), nullable=False)
+    company_name = Column(String(160), nullable=False)
+    location = Column(String(160), nullable=True)
+    description = Column(Text, nullable=False)
+    status = Column(String(20), nullable=False, default="open", server_default=text("'open'"))
+    created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+    updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False)
+
+    hr_user = relationship("User", foreign_keys=[hr_user_id])
+    applications = relationship("JobApplication", back_populates="job", cascade="all, delete-orphan")
+
+    __table_args__ = (CheckConstraint("status IN ('open', 'closed')", name="ck_recruitment_jobs_status"),)
+
+
+class JobApplication(Base):
+    __tablename__ = "job_applications"
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    job_id = Column(UUID(as_uuid=True), ForeignKey("recruitment_jobs.id", ondelete="CASCADE"), nullable=False, index=True)
+    applicant_user_id = Column(Integer, ForeignKey("users.user_id", ondelete="CASCADE"), nullable=False, index=True)
+    cv_url = Column(Text, nullable=False)
+    portfolio_url = Column(Text, nullable=True)
+    cover_note = Column(Text, nullable=True)
+    status = Column(String(30), nullable=False, default="submitted", server_default=text("'submitted'"))
+    reviewer_note = Column(Text, nullable=True)
+    reviewed_at = Column(DateTime(timezone=True), nullable=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+
+    job = relationship("RecruitmentJob", back_populates="applications")
+    applicant = relationship("User", foreign_keys=[applicant_user_id])
+    repositories = relationship("ApplicationRepository", back_populates="application", cascade="all, delete-orphan")
+
+    __table_args__ = (
+        UniqueConstraint("job_id", "applicant_user_id", name="uq_job_applications_job_applicant"),
+        CheckConstraint("status IN ('submitted', 'under_review', 'interview_invited', 'rejected')", name="ck_job_applications_status"),
+    )
+
+
+class ApplicationRepository(Base):
+    __tablename__ = "application_repositories"
+
+    id = Column(Integer, primary_key=True)
+    application_id = Column(UUID(as_uuid=True), ForeignKey("job_applications.id", ondelete="CASCADE"), nullable=False, index=True)
+    repository_id = Column(Integer, ForeignKey("repositories.repository_id", ondelete="RESTRICT"), nullable=False, index=True)
+
+    application = relationship("JobApplication", back_populates="repositories")
+    repository = relationship("Repository", foreign_keys=[repository_id])
+    __table_args__ = (UniqueConstraint("application_id", "repository_id", name="uq_application_repositories_application_repository"),)
+
+
+class Notification(Base):
+    __tablename__ = "notifications"
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    user_id = Column(Integer, ForeignKey("users.user_id", ondelete="CASCADE"), nullable=False, index=True)
+    notification_type = Column(String(60), nullable=False)
+    title = Column(String(200), nullable=False)
+    message = Column(Text, nullable=False)
+    link = Column(String(300), nullable=True)
+    read_at = Column(DateTime(timezone=True), nullable=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+
+    user = relationship("User", foreign_keys=[user_id])
