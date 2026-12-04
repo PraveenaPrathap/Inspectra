@@ -135,6 +135,8 @@ function ReviewerDashboard() {
           <nav>
             <p>HR workspace</p>
             <Link href="/reviews" className="sidebar-link active"><Icon name="check" />Review queue</Link>
+            <Link href="/recruiter" className="sidebar-link"><Icon name="activity" />Recruiter portal</Link>
+            <Link href="/notifications" className="sidebar-link"><Icon name="check" />Notifications</Link>
             <Link href="/external-evaluations" className="sidebar-link"><Icon name="repository" />External evaluation</Link>
           </nav>
           <div className="sidebar-note">
