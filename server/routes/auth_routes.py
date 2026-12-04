@@ -22,6 +22,7 @@ from app.models import User, UserSession
 from app.schemas import (
     PasswordChangeRequest,
     ProfileUpdateRequest,
+    HRRequest,
     RefreshRequest,
     RegisterRequest,
     SessionResponse,
@@ -127,7 +128,7 @@ def register(
             name=form_data.name,
             email=form_data.email,
             password=form_data.password,
-            role=form_data.role,
+            role="developer",
         )
         _, refresh_token, access_token = create_session(
             db,
@@ -141,7 +142,7 @@ def register(
             outcome="success",
             actor_user=user,
             resource_id=str(user.public_id),
-            metadata={"role": form_data.role},
+            metadata={"role": "developer"},
             request_id=request_id(request),
             ip_address=request_ip(request),
         )
@@ -156,6 +157,41 @@ def register(
 
     set_refresh_cookie(response, refresh_token)
     return token_response(user, access_token)
+
+
+@router.post("/hr-request", status_code=status.HTTP_201_CREATED)
+def request_hr_access(
+    form_data: HRRequest,
+    request: Request,
+    db: Session = Depends(get_db),
+):
+    """Create a pending HR account. An administrator must activate it."""
+    if get_user_by_email(db, form_data.email):
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Email already registered")
+    try:
+        user = create_user(
+            db,
+            name=form_data.name,
+            email=form_data.email,
+            password=form_data.password,
+            role="reviewer",
+            user_status="pending",
+        )
+        add_audit_event(
+            db,
+            action="hr.access_request",
+            outcome="success",
+            actor_user=user,
+            resource_id=str(user.public_id),
+            metadata={"role": "reviewer", "status": "pending"},
+            request_id=request_id(request),
+            ip_address=request_ip(request),
+        )
+        db.commit()
+    except IntegrityError as exc:
+        db.rollback()
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Email already registered") from exc
+    return {"message": "Your HR access request was sent to an administrator for approval."}
 
 
 @router.post("/login", response_model=TokenResponse)
