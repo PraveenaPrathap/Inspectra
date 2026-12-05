@@ -41,7 +41,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         setAccessToken(null);
         setUser(null);
         try {
-          if (!["/", "/auth", "/hr", "/opportunities"].includes(router.asPath)) {
+          if (!["/", "/auth", "/hr", "/opportunities", "/quick-check"].includes(router.asPath)) {
             router.push("/");
           }
         } catch {}
@@ -58,7 +58,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         toast.show("Session expired — please sign in again");
       } catch {}
       try {
-        if (!["/", "/auth", "/hr", "/opportunities"].includes(router.asPath)) {
+        if (!["/", "/auth", "/hr", "/opportunities", "/quick-check"].includes(router.asPath)) {
           router.push("/");
         }
       } catch {}
