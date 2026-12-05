@@ -48,6 +48,23 @@ def quick_check(payload: QuickCheckRequest):
             "default_branch": evidence.default_branch,
             "collected_at": evidence.coverage["collected_at"],
         },
+        "evidence": {
+            "status": "ready",
+            "visibility": evidence.visibility,
+            "primary_language": evidence.primary_language,
+            "collector": "GitHub REST API",
+            "languages": evidence.languages,
+            "coverage": evidence.coverage,
+            "commits": evidence.commits,
+            "contributors": evidence.contributors,
+            "branches": evidence.branches,
+            "pull_requests": evidence.pull_requests,
+            "files": [
+                {"path": entry.get("path"), "type": entry.get("type"), "size": entry.get("size")}
+                for entry in evidence.file_tree["entries"][:200]
+            ],
+            "readme": evidence.readme_text,
+        },
         "scores": {"contribution": contribution["score"], "code_quality": code_quality["score"], "security": security["score"], "final": scoring["final_score"], "risk_level": scoring["risk_level"]},
         "findings": findings,
         "limitations": contribution["limitations"] + code_quality["limitations"] + security["limitations"] + ["Quick Check results are not saved. Create an account to retain reports and application history."],
