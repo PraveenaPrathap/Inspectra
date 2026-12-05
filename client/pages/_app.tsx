@@ -1,12 +1,15 @@
 import "@/styles/globals.css";
 import type { AppProps } from "next/app";
 import { useEffect, useState } from "react";
-import { AuthProvider } from "@/context/AuthContext";
+import { useRouter } from "next/router";
+import { AuthProvider, useAuth } from "@/context/AuthContext";
 import { ToastProvider } from "@/context/ToastContext";
 
 type Theme = "light" | "dark";
 
 function ThemeToggle() {
+  const router = useRouter();
+  const { user } = useAuth();
   const [theme, setTheme] = useState<Theme>("light");
 
   useEffect(() => {
@@ -23,7 +26,8 @@ function ThemeToggle() {
     window.localStorage.setItem("inspectra-theme", nextTheme);
   }
 
-  return <button className="theme-toggle" type="button" onClick={toggleTheme} aria-label={`Switch to ${theme === "light" ? "dark" : "light"} theme`} title="Change colour theme">
+  const recruiterWorkspace = user?.role === "reviewer" && ["/", "/recruiter", "/opportunities", "/notifications", "/external-evaluations"].includes(router.pathname);
+  return <button className={`theme-toggle${recruiterWorkspace ? " recruiter-theme-toggle" : ""}`} type="button" onClick={toggleTheme} aria-label={`Switch to ${theme === "light" ? "dark" : "light"} theme`} title="Change colour theme">
     <span aria-hidden="true">{theme === "light" ? "☾" : "☀"}</span>
     {theme === "light" ? "Dark mode" : "Light mode"}
   </button>;
