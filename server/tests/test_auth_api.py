@@ -45,36 +45,38 @@ def bearer(token: str) -> dict[str, str]:
     return {"Authorization": f"Bearer {token}"}
 
 
-def test_registration_allows_developer_or_reviewer_but_not_administrator():
+def test_common_registration_and_pending_hr_access_request():
     suffix = uuid.uuid4().hex
     reviewer_email = f"reviewer-signup-{suffix}@example.com"
     administrator_email = f"administrator-signup-{suffix}@example.com"
     try:
         with TestClient(app) as client:
-            reviewer = client.post(
+            common_user = client.post(
                 "/api/v1/auth/register",
                 json={
-                    "name": "HR Reviewer",
+                    "name": "Common User",
                     "email": reviewer_email,
                     "password": "ReviewerSignup123!",
                     "password_confirmation": "ReviewerSignup123!",
-                    "role": "reviewer",
                 },
             )
-            assert reviewer.status_code == 201, reviewer.text
-            assert reviewer.json()["user"]["role"] == "reviewer"
+            assert common_user.status_code == 201, common_user.text
+            assert common_user.json()["user"]["role"] == "developer"
 
-            administrator = client.post(
-                "/api/v1/auth/register",
+            hr_request = client.post(
+                "/api/v1/auth/hr-request",
                 json={
-                    "name": "Unsafe Administrator",
+                    "name": "Pending HR",
                     "email": administrator_email,
                     "password": "AdministratorSignup123!",
                     "password_confirmation": "AdministratorSignup123!",
-                    "role": "administrator",
                 },
             )
-            assert administrator.status_code == 422
+            assert hr_request.status_code == 201, hr_request.text
+            with SessionLocal() as db:
+                pending_hr = db.query(User).filter(User.email == administrator_email).one()
+                assert pending_hr.role == "reviewer"
+                assert pending_hr.status == "pending"
     finally:
         with SessionLocal() as db:
             users = db.query(User).filter(User.email.in_([reviewer_email, administrator_email])).all()

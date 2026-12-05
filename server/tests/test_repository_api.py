@@ -184,6 +184,26 @@ def test_repository_crud_pagination_ownership_and_admin_access(
             )
 
 
+def test_hr_reviewer_can_submit_an_external_public_repository(repository_users):
+    with TestClient(app) as client:
+        reviewer_token = register(client, repository_users["owner"])
+        with SessionLocal() as db:
+            reviewer = db.query(User).filter(User.email == repository_users["owner"]).one()
+            reviewer.role = "reviewer"
+            db.commit()
+        response = client.post(
+            "/api/v1/repositories",
+            json={"github_url": "https://github.com/octo/external-candidate-repository"},
+            headers=bearer(reviewer_token),
+        )
+        assert response.status_code == 201, response.text
+        assert response.json()["owner_name"] == "octo"
+
+        listing = client.get("/api/v1/repositories", headers=bearer(reviewer_token))
+        assert listing.status_code == 200
+        assert listing.json()["pagination"]["total_items"] == 1
+
+
 @pytest.mark.parametrize(
     "url",
     [
