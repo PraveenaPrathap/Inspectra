@@ -7,6 +7,7 @@ from app.config import Settings
 from services.github_client import (
     GitHubAuthenticationError,
     GitHubClient,
+    GitHubEmptyRepositoryError,
     GitHubPrivateRepositoryError,
     GitHubRateLimitError,
     _sanitize_source_content,
@@ -189,6 +190,30 @@ def test_private_repository_is_explicitly_rejected():
 
     with pytest.raises(GitHubPrivateRepositoryError):
         client.collect_repository("octo", "private")
+
+
+def test_empty_repository_is_explicitly_rejected_before_collecting_commits():
+    transport = httpx.MockTransport(
+        lambda _: httpx.Response(
+            200,
+            json={
+                "private": False,
+                "visibility": "public",
+                "size": 0,
+                "owner": {"login": "octo"},
+            },
+        )
+    )
+    client = GitHubClient(
+        settings=github_settings(),
+        client=httpx.Client(base_url="https://api.github.com", transport=transport),
+        sleep=lambda _: None,
+    )
+
+    with pytest.raises(GitHubEmptyRepositoryError) as error:
+        client.collect_repository("octo", "empty")
+
+    assert error.value.error_code == "empty_repository_not_supported"
 
 
 def test_rejected_server_token_has_specific_safe_error():

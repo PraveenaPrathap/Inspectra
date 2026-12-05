@@ -65,6 +65,10 @@ class GitHubPrivateRepositoryError(GitHubClientError):
     error_code = "private_repository_not_supported"
 
 
+class GitHubEmptyRepositoryError(GitHubClientError):
+    error_code = "empty_repository_not_supported"
+
+
 class GitHubAuthenticationError(GitHubClientError):
     error_code = "github_authentication_failed"
 
@@ -353,6 +357,10 @@ class GitHubClient:
         if metadata.get("private") or metadata.get("visibility") == "private":
             raise GitHubPrivateRepositoryError(
                 "Private repositories are not supported"
+            )
+        if metadata.get("size") == 0:
+            raise GitHubEmptyRepositoryError(
+                "This GitHub repository is empty. Add and push at least one commit before running an analysis."
             )
 
         canonical_owner = metadata["owner"]["login"]
