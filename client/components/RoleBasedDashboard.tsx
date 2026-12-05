@@ -24,14 +24,14 @@ function SidebarProfile({ name, role, onLogout }: { name: string; role: string; 
 function RoleBanner({ role }: { role: string }) {
   const copy =
     role === "reviewer"
-      ? "Review candidate repositories, verify evidence, and approve results."
+      ? "Post opportunities, review candidate applications, and make evidence-based recruitment decisions."
       : "Monitor repository intake, background jobs, and system health across Inspectra.";
 
   return (
     <section className="hero-panel">
       <div>
         <p className="eyebrow">Role workspace</p>
-        <h1>{role === "reviewer" ? "Reviewer dashboard" : "Administrator dashboard"}</h1>
+        <h1>{role === "reviewer" ? "Recruiter dashboard" : "Administrator dashboard"}</h1>
         <p className="subtle">{copy}</p>
       </div>
       <div className="hero-icon">
@@ -134,21 +134,21 @@ function ReviewerDashboard() {
           </div>
           <nav>
             <p>HR workspace</p>
-            <Link href="/reviews" className="sidebar-link active"><Icon name="check" />Review queue</Link>
-            <Link href="/recruiter" className="sidebar-link"><Icon name="activity" />Recruiter portal</Link>
+            <Link href="/recruiter" className="sidebar-link active"><Icon name="activity" />Recruiter portal</Link>
+            <Link href="/opportunities" className="sidebar-link"><Icon name="users" />Public opportunities</Link>
             <Link href="/notifications" className="sidebar-link"><Icon name="check" />Notifications</Link>
             <Link href="/external-evaluations" className="sidebar-link"><Icon name="repository" />External evaluation</Link>
           </nav>
           <div className="sidebar-note">
             <Icon name="check" size={17} />
-            <p><strong>Review only</strong>Inspect evidence and scorecards without changing repository data.</p>
+            <p><strong>Your vacancies</strong>Only you can review applications submitted to your job posts.</p>
           </div>
           {user && <SidebarProfile name={user.name} role={user.role} onLogout={() => void logout()} />}
         </aside>
         <main className="workspace">
           <RoleBanner role="reviewer" />
           <section className="summary-grid">
-            <DashboardCard title="Submitted candidates" value={String(summary.total)} note="Repositories available for review" />
+            <DashboardCard title="Repository visibility" value={String(summary.total)} note="Evidence sources available" />
             <DashboardCard title="Pending evidence" value={String(summary.pending)} note="Needs collection or analysis" />
             <DashboardCard title="Ready for review" value={String(summary.ready)} note="Evidence available" />
             <DashboardCard title="Failed items" value={String(summary.failed)} note="Needs troubleshooting" />
@@ -156,14 +156,15 @@ function ReviewerDashboard() {
           <section className="panel">
             <div className="panel-header">
               <div>
-                <h2>Reviewer actions</h2>
-                <p className="subtle">Inspect evidence, complete assessments, and move candidates through validation.</p>
+                <h2>Recruiter actions</h2>
+                <p className="subtle">Publish roles, review applications, and notify candidates of your decision.</p>
               </div>
             </div>
             <div className="panel-grid">
               <article>
-                <h3>Evaluate evidence</h3>
-                <p>Open candidate repositories and review the collected commit history, branches, pull requests, and README.</p>
+                <h3>Manage job applications</h3>
+                <p>Open your recruiter portal to see the CV, portfolio, selected repositories, and evidence for each applicant.</p>
+                <Link className="text-link" href="/recruiter">Open recruiter portal →</Link>
               </article>
               <article>
                 <h3>Evaluate external repository</h3>
@@ -171,8 +172,8 @@ function ReviewerDashboard() {
                 <Link className="text-link" href="/external-evaluations">Open external evaluation →</Link>
               </article>
               <article>
-                <h3>Approve submissions</h3>
-                <p>Mark repository evidence as review-ready, request changes, or flag issues for further verification.</p>
+                <h3>Make a decision</h3>
+                <p>Invite a candidate to interview or reject an application. Inspectra creates an in-app notification for them.</p>
               </article>
               <article>
                 <h3>Track status</h3>
