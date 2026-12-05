@@ -108,6 +108,14 @@ export async function apiRequest<T>(
   throw new ApiError(response.status, await errorMessage(response));
 }
 
+export async function downloadFile(path: string, accessToken?: string | null): Promise<Blob> {
+  const headers = new Headers();
+  if (accessToken) headers.set("Authorization", `Bearer ${accessToken}`);
+  const response = await fetch(`${API_URL}${path}`, { headers, credentials: "include" });
+  if (!response.ok) throw new ApiError(response.status, await errorMessage(response));
+  return response.blob();
+}
+
 export function loginRequest(email: string, password: string) {
   const body = new URLSearchParams({ username: email, password });
   return apiRequest<TokenResponse>("/auth/login", { method: "POST", body });

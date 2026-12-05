@@ -32,6 +32,7 @@ venv/
 /server/.pytest_cache/
 /server/.mypy_cache/
 /server/.env
+/server/storage/candidate_cvs/
 
 # Node / Next.js artifacts in client
 /client/node_modules/

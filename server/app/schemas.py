@@ -51,6 +51,11 @@ class JobApplicationRequest(BaseModel):
     repository_ids: list[UUID] = Field(min_length=1, max_length=5)
 
 
+class CVUploadRequest(BaseModel):
+    file_name: str = Field(min_length=1, max_length=255)
+    content_base64: str = Field(min_length=1, max_length=7_000_000)
+
+
 class ApplicationDecisionRequest(BaseModel):
     decision: Literal["interview_invited", "rejected"]
     reviewer_note: str = Field(default="", max_length=4_000)
