@@ -6,6 +6,7 @@ import { useAuth } from "@/context/AuthContext";
 import { apiRequest } from "@/lib/api";
 import type { Repository } from "@/lib/types";
 import { Dashboard as DeveloperDashboard } from "@/components/Dashboard";
+import { RecruiterDashboardPage } from "@/pages/recruiter";
 
 function DashboardCard({ title, value, note }: { title: string; value: string; note: string }) {
   return (
@@ -110,7 +111,7 @@ function useRepositorySummary(accessToken: string | null) {
   return { repositories, loading, error };
 }
 
-function ReviewerDashboard() {
+export function ReviewerDashboard() {
   const { accessToken, user, logout } = useAuth();
   const { repositories, loading, error } = useRepositorySummary(accessToken);
 
@@ -278,7 +279,7 @@ export function RoleBasedDashboard() {
   const { user } = useAuth();
 
   if (!user) return null;
-  if (user.role === "reviewer") return <ReviewerDashboard />;
+  if (user.role === "reviewer") return <RecruiterDashboardPage />;
   if (user.role === "administrator") return <AdministratorDashboard />;
   return <DeveloperDashboard />;
 }
