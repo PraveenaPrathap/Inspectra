@@ -7,7 +7,7 @@ from fastapi import Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
 from app.database import get_db
-from app.models import Repository, User
+from app.models import ApplicationRepository, JobApplication, RecruitmentJob, Repository, User
 from services.auth_service import get_current_user
 
 
@@ -48,7 +48,26 @@ def get_authorized_repository(
         query = query.filter(Repository.deleted_at.is_(None))
     repository = query.first()
 
-    if repository is None or not can_access_repository(user, repository):
+    if repository is None:
+        # Avoid confirming whether another user's repository exists.
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Repository not found",
+        )
+
+    reviewer_access = (
+        user.role == "reviewer"
+        and db.query(ApplicationRepository)
+        .join(JobApplication)
+        .join(RecruitmentJob)
+        .filter(
+            ApplicationRepository.repository_id == repository.repository_id,
+            RecruitmentJob.hr_user_id == user.user_id,
+        )
+        .first()
+        is not None
+    )
+    if not can_access_repository(user, repository) and not reviewer_access:
         # Avoid confirming whether another user's repository exists.
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,

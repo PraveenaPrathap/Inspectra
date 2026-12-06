@@ -132,6 +132,25 @@ def recruiter_applications(current_user: User = Depends(require_roles("reviewer"
     return {"items": [application_response(item) for item in applications]}
 
 
+@router.get("/applications/{application_id}/repositories")
+def application_repositories(application_id: UUID, current_user: User = Depends(require_roles("reviewer")), db: Session = Depends(get_db)):
+    """Return only the repositories deliberately attached to one candidate application."""
+    application = (
+        db.query(JobApplication)
+        .join(RecruitmentJob)
+        .filter(JobApplication.id == application_id, RecruitmentJob.hr_user_id == current_user.user_id)
+        .first()
+    )
+    if not application:
+        raise HTTPException(status_code=404, detail="Candidate application not found")
+    return {"items": [{
+        "repository_id": str(item.repository.public_id),
+        "owner_name": item.repository.owner_name,
+        "repository_name": item.repository.repository_name,
+        "status": item.repository.status,
+    } for item in application.repositories]}
+
+
 @router.get("/{job_id}/applications")
 def job_applications(job_id: UUID, current_user: User = Depends(require_roles("reviewer")), db: Session = Depends(get_db)):
     job = db.query(RecruitmentJob).filter(RecruitmentJob.id == job_id, RecruitmentJob.hr_user_id == current_user.user_id).first()

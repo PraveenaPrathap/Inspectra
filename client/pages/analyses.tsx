@@ -1,5 +1,6 @@
 import Head from "next/head";
 import Link from "next/link";
+import { useRouter } from "next/router";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Icon } from "@/components/Icons";
 import { useAuth } from "@/context/AuthContext";
@@ -9,7 +10,8 @@ import type { AnalysisResult, ExplanationComparison, Repository, RepositoryList 
 const score = (value: number | null) => value == null ? "—" : `${value.toFixed(2)}/100`;
 
 export default function AnalysesPage() {
-  const { accessToken, loading } = useAuth();
+  const router = useRouter();
+  const { user, accessToken, loading } = useAuth();
   const [repositories, setRepositories] = useState<Repository[]>([]);
   const [selectedId, setSelectedId] = useState("");
   const [result, setResult] = useState<AnalysisResult | null>(null);
@@ -18,6 +20,8 @@ export default function AnalysesPage() {
   const [comparison, setComparison] = useState<ExplanationComparison | null>(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
+  const applicationId = typeof router.query.applicationId === "string" ? router.query.applicationId : "";
+  const candidateReview = user?.role === "reviewer" && Boolean(applicationId);
 
   const selected = useMemo(() => repositories.find((item) => item.repository_id === selectedId) ?? null, [repositories, selectedId]);
   const limitations = useMemo(() => result ? [
@@ -27,11 +31,13 @@ export default function AnalysesPage() {
   ] : [], [result]);
   const load = useCallback(async () => {
     if (!accessToken) return;
-    const response = await apiRequest<RepositoryList>("/repositories?page_size=100&sort=updated_at&order=desc", {}, accessToken);
-    const ready = response.items.filter((item) => ["ready", "completed"].includes(item.status));
-    setRepositories(ready);
-    setSelectedId((current) => current || ready[0]?.repository_id || "");
-  }, [accessToken]);
+    const response = candidateReview
+      ? await apiRequest<{ items: Repository[] }>(`/opportunities/applications/${applicationId}/repositories`, {}, accessToken)
+      : await apiRequest<RepositoryList>("/repositories?page_size=100&sort=updated_at&order=desc", {}, accessToken);
+    const selectable = candidateReview ? response.items : response.items.filter((item) => ["ready", "completed"].includes(item.status));
+    setRepositories(selectable);
+    setSelectedId((current) => selectable.some((item) => item.repository_id === current) ? current : selectable[0]?.repository_id || "");
+  }, [accessToken, applicationId, candidateReview]);
 
   const loadResult = useCallback(async (repositoryId: string) => {
     if (!accessToken || !repositoryId) return;
@@ -69,10 +75,10 @@ export default function AnalysesPage() {
 
   if (loading) return <main className="boot-screen"><span className="spinner" />Loading analysis workspace…</main>;
   return <><Head><title>Analyses | Inspectra</title></Head><main className="analysis-page">
-    <header className="analysis-header"><div><Link href="/" className="back-button">← Back to repositories</Link><p className="eyebrow">Analysis workspace</p><h1>Repository analysis</h1><p className="subtle">Scores are evidence-based indicators, not conclusive authorship or security judgments.</p></div><Icon name="activity" size={34} /></header>
-    <section className="analysis-controls"><label>Ready repository<select value={selectedId} onChange={(event) => setSelectedId(event.target.value)}><option value="">Select a repository</option>{repositories.map((repository) => <option key={repository.repository_id} value={repository.repository_id}>{repository.owner_name}/{repository.repository_name}</option>)}</select></label><button className="primary-button" disabled={!selected || busy} onClick={() => void runAnalysis()}>{busy ? "Running analysis…" : result ? "View saved analysis" : "Run analysis"}</button></section>
+    <header className="analysis-header"><div><Link href={candidateReview ? "/candidates" : "/"} className="back-button">← Back to {candidateReview ? "candidates" : "repositories"}</Link><p className="eyebrow">{candidateReview ? "Candidate evidence review" : "Analysis workspace"}</p><h1>{candidateReview ? "Candidate repository evidence" : "Repository analysis"}</h1><p className="subtle">{candidateReview ? "Only repositories submitted with this candidate application are available below." : "Scores are evidence-based indicators, not conclusive authorship or security judgments."}</p></div><Icon name="activity" size={34} /></header>
+    <section className="analysis-controls"><label>{candidateReview ? "Candidate repository" : "Ready repository"}<select value={selectedId} onChange={(event) => setSelectedId(event.target.value)}><option value="">Select a repository</option>{repositories.map((repository) => <option key={repository.repository_id} value={repository.repository_id}>{repository.owner_name}/{repository.repository_name}</option>)}</select></label><button className="primary-button" disabled={!selected || busy} onClick={() => void runAnalysis()}>{busy ? "Running analysis…" : result ? "View saved analysis" : "Run analysis"}</button></section>
     {message && <div className="alert error">{message}</div>}
-    {!selected && <section className="empty-state"><h3>No ready repositories</h3><p>Collect repository evidence first, then return here to run analysis.</p></section>}
+    {!selected && <section className="empty-state"><h3>{candidateReview ? "No repository was attached" : "No ready repositories"}</h3><p>{candidateReview ? "This candidate did not attach a repository to their application." : "Collect repository evidence first, then return here to run analysis."}</p></section>}
     {selected && !result && !busy && <section className="empty-state"><h3>Analysis has not run yet</h3><p>Select Run analysis to calculate contribution, code-quality, and security scores for the current snapshot.</p></section>}
     {result && <><section className="analysis-score-grid"><article className="final-score"><span>Final score</span><strong>{score(result.final_score)}</strong><b className={`risk-${(result.risk_level || "").toLowerCase()}`}>{result.risk_level}</b></article><article><span>Contribution · 30%</span><strong>{score(result.contribution_score)}</strong></article><article><span>Code quality · 40%</span><strong>{score(result.code_quality_score)}</strong></article><article><span>Security · 30%</span><strong>{score(result.security_score)}</strong></article></section>
       <p className="analysis-snapshot">Analysed snapshot: <strong>{result.commit_sha ? result.commit_sha.slice(0, 10) : "Legacy analysis"}</strong></p>
