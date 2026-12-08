@@ -48,7 +48,7 @@ class JobApplicationRequest(BaseModel):
     cv_url: str = Field(min_length=5, max_length=2_000)
     portfolio_url: str | None = Field(default=None, max_length=2_000)
     cover_note: str | None = Field(default=None, max_length=4_000)
-    repository_ids: list[UUID] = Field(min_length=1, max_length=5)
+    repository_ids: list[UUID] = Field(min_length=1)
 
 
 class CVUploadRequest(BaseModel):

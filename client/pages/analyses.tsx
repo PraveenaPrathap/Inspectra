@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useRouter } from "next/router";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Icon } from "@/components/Icons";
+import { DeveloperSidebar } from "@/components/DeveloperSidebar";
 import { useAuth } from "@/context/AuthContext";
 import { apiRequest, ApiError } from "@/lib/api";
 import type { AnalysisResult, ExplanationComparison, Repository, RepositoryList } from "@/lib/types";
@@ -74,7 +75,8 @@ export default function AnalysesPage() {
   }
 
   if (loading) return <main className="boot-screen"><span className="spinner" />Loading analysis workspace…</main>;
-  return <><Head><title>Analyses | Inspectra</title></Head><main className="analysis-page">
+
+  const analysisWorkspace = <main className="analysis-page">
     <header className="analysis-header"><div><Link href={candidateReview ? "/candidates" : "/"} className="back-button">← Back to {candidateReview ? "candidates" : "repositories"}</Link><p className="eyebrow">{candidateReview ? "Candidate evidence review" : "Analysis workspace"}</p><h1>{candidateReview ? "Candidate repository evidence" : "Repository analysis"}</h1><p className="subtle">{candidateReview ? "Only repositories submitted with this candidate application are available below." : "Scores are evidence-based indicators, not conclusive authorship or security judgments."}</p></div><Icon name="activity" size={34} /></header>
     <section className="analysis-controls"><label>{candidateReview ? "Candidate repository" : "Ready repository"}<select value={selectedId} onChange={(event) => setSelectedId(event.target.value)}><option value="">Select a repository</option>{repositories.map((repository) => <option key={repository.repository_id} value={repository.repository_id}>{repository.owner_name}/{repository.repository_name}</option>)}</select></label><button className="primary-button" disabled={!selected || busy} onClick={() => void runAnalysis()}>{busy ? "Running analysis…" : result ? "View saved analysis" : "Run analysis"}</button></section>
     {message && <div className="alert error">{message}</div>}
@@ -88,5 +90,15 @@ export default function AnalysesPage() {
       <section className="analysis-panel explanation-panel"><h2>Project explanation comparison</h2><p className="subtle">Describe what the project does. Inspectra compares statements with this exact repository snapshot; it is advisory only.</p><textarea value={explanation} onChange={(event) => setExplanation(event.target.value)} placeholder="Describe the technologies, features, and structure of this project…" /><button className="secondary-button" disabled={busy || explanation.trim().length < 20} onClick={() => void compareExplanation()}>Compare explanation</button>{comparison && <div className="comparison-list">{comparison.results.map((item, index) => <article key={`${item.statement}-${index}`}><span className={`comparison-${item.status}`}>{item.status.replaceAll("_", " ")}</span><strong>{item.statement}</strong><p>{item.evidence}</p></article>)}</div>}</section>
       <section className="analysis-panel"><h2>Findings and recommendations</h2>{result.findings.length ? <div className="finding-list">{result.findings.map((finding) => <article key={finding.finding_id}><span className={`severity ${finding.severity}`}>{finding.severity}</span><div><small>{finding.category?.replaceAll("_", " ")}</small><h3>{finding.title}</h3><p>{finding.description}</p><strong>Recommendation: </strong><p className="recommendation">{finding.recommendation}</p></div></article>)}</div> : <p className="subtle">No findings were recorded for this analysis.</p>}</section>
     </>}
-  </main></>;
+  </main>;
+
+  // Candidate evidence review intentionally remains inside the recruiter flow.
+  if (candidateReview || user?.role !== "developer") {
+    return <><Head><title>Analyses | Inspectra</title></Head>{analysisWorkspace}</>;
+  }
+
+  return <><Head><title>Analyses | Inspectra</title></Head><div className="app-shell">
+    <DeveloperSidebar active="analyses" />
+    <div className="workspace">{analysisWorkspace}</div>
+  </div></>;
 }

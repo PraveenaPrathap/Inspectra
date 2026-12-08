@@ -2,6 +2,7 @@ import Head from "next/head";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Icon } from "@/components/Icons";
+import { DeveloperSidebar } from "@/components/DeveloperSidebar";
 import { useAuth } from "@/context/AuthContext";
 import { apiRequest, ApiError } from "@/lib/api";
 import type { ProjectReport, Repository, RepositoryList, ReviewerOption } from "@/lib/types";
@@ -55,7 +56,7 @@ export default function ReportsPage() {
     finally { setBusy(false); }
   }
   if (loading) return <main className="boot-screen"><span className="spinner" />Loading reports…</main>;
-  return <><Head><title>Reports | Inspectra</title></Head><main className="report-page">
+  const reportWorkspace = <main className="report-page">
     <header className="analysis-header no-print"><div><Link href="/" className="back-button">← Back to repositories</Link><p className="eyebrow">Project report</p><h1>Evidence-bound project report</h1><p className="subtle">Generate a review-ready report from one saved analysis and its repository snapshot.</p></div><Icon name="shield" size={34} /></header>
     <section className="analysis-controls no-print"><label>Ready repository<select value={selectedId} onChange={(event) => setSelectedId(event.target.value)}><option value="">Select a repository</option>{repositories.map((repository) => <option key={repository.repository_id} value={repository.repository_id}>{repository.owner_name}/{repository.repository_name}</option>)}</select></label><button className="primary-button" disabled={!selected || busy} onClick={() => void generate()}>{busy ? "Generating…" : report ? "Generate new report" : "Generate report"}</button></section>
     {message && <div className="alert error">{message}</div>}
@@ -69,5 +70,7 @@ export default function ReportsPage() {
       {report.content.explanation_comparison && <section><h3>Project explanation validation</h3><p className="report-quote">{report.content.explanation_comparison.explanation}</p>{report.content.explanation_comparison.results.map((item, index) => <p className="report-validation" key={`${item.statement}-${index}`}><b>{item.status.replaceAll("_", " ")}:</b> {item.statement} — {item.evidence}</p>)}</section>}
       <section><h3>Limitations</h3><ul>{report.content.limitations.map((item, index) => <li key={`${item}-${index}`}>{item}</li>)}</ul></section>
     </article>}
-  </main></>;
+  </main>;
+  if (user?.role !== "developer") return <><Head><title>Reports | Inspectra</title></Head>{reportWorkspace}</>;
+  return <><Head><title>Reports | Inspectra</title></Head><div className="app-shell"><DeveloperSidebar active="reports" /><div className="workspace">{reportWorkspace}</div></div></>;
 }
