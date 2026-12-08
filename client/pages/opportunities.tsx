@@ -1,13 +1,13 @@
 import Head from "next/head";
 import Link from "next/link";
-import { FormEvent, useEffect, useMemo, useState } from "react";
+import { FormEvent, useEffect, useState } from "react";
 import { useAuth } from "@/context/AuthContext";
 import { apiRequest } from "@/lib/api";
 import { DeveloperSidebar } from "@/components/DeveloperSidebar";
 import { RecruiterSidebar } from "@/pages/recruiter";
 
 type Opportunity = { job_id: string; title: string; company_name: string; location: string | null; description: string; posted_by: string };
-type Repo = { repository_id: string; owner_name: string; repository_name: string; status: string };
+type Repo = { repository_id: string; owner_name: string; repository_name: string; repository_url: string; status: string };
 const MAX_CV_BYTES = 5 * 1024 * 1024;
 
 function fileAsBase64(file: File): Promise<string> {
@@ -30,8 +30,7 @@ export default function OpportunitiesPage() {
   const [selected, setSelected] = useState<Opportunity | null>(null);
   const [cvFile, setCvFile] = useState<File | null>(null);
   const [portfolio, setPortfolio] = useState("");
-  const [repositoryToAdd, setRepositoryToAdd] = useState("");
-  const [newRepositoryUrl, setNewRepositoryUrl] = useState("");
+  const [repositoryEntry, setRepositoryEntry] = useState("");
   const [ids, setIds] = useState<string[]>([]);
   const [addingRepository, setAddingRepository] = useState(false);
   const [applicationBusy, setApplicationBusy] = useState(false);
@@ -51,16 +50,21 @@ export default function OpportunitiesPage() {
   const availableRepositories = repos.filter((repo) => !ids.includes(repo.repository_id));
   const selectedRepositories = repos.filter((repo) => ids.includes(repo.repository_id));
 
-  function openApplication(job: Opportunity) { setSelected(job); setCvFile(null); setPortfolio(""); setRepositoryToAdd(""); setNewRepositoryUrl(""); setIds([]); setApplicationError(""); }
-  function addRepository() { if (!repositoryToAdd) return; setIds((current) => [...current, repositoryToAdd]); setRepositoryToAdd(""); }
-  async function addNewRepository() {
-    if (!accessToken || !newRepositoryUrl.trim()) return;
+  function openApplication(job: Opportunity) { setSelected(job); setCvFile(null); setPortfolio(""); setRepositoryEntry(""); setIds([]); setApplicationError(""); }
+  async function addRepositoryEntry() {
+    if (!accessToken || !repositoryEntry.trim()) return;
+    const entry = repositoryEntry.trim().toLowerCase().replace(/\/$/, "");
+    const existing = repos.find((repo) => repo.repository_url.toLowerCase().replace(/\/$/, "") === entry);
+    if (existing) {
+      if (ids.includes(existing.repository_id)) { setApplicationError("This repository is already attached."); return; }
+      setIds((current) => [...current, existing.repository_id]); setRepositoryEntry(""); setApplicationError(""); return;
+    }
     setAddingRepository(true); setApplicationError("");
     try {
-      const repository = await apiRequest<Repo>("/repositories", { method: "POST", body: JSON.stringify({ github_url: newRepositoryUrl.trim() }) }, accessToken);
+      const repository = await apiRequest<Repo>("/repositories", { method: "POST", body: JSON.stringify({ github_url: repositoryEntry.trim() }) }, accessToken);
       setRepos((current) => current.some((item) => item.repository_id === repository.repository_id) ? current : [repository, ...current]);
       setIds((current) => current.includes(repository.repository_id) ? current : [...current, repository.repository_id]);
-      setNewRepositoryUrl("");
+      setRepositoryEntry("");
       try { await apiRequest(`/repositories/${repository.repository_id}/sync`, { method: "POST", headers: { "Idempotency-Key": crypto.randomUUID() } }, accessToken); }
       catch { /* The repository remains attached and can be synchronized later from the workspace. */ }
     } catch (error) { setApplicationError(error instanceof Error ? error.message : "Repository could not be added."); }
@@ -103,18 +107,15 @@ export default function OpportunitiesPage() {
         <label>CV file<input type="file" accept=".pdf,.doc,.docx,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document" onChange={(event) => chooseCv(event.target.files?.[0] ?? null)} required /><small>{cvFile ? `${cvFile.name} selected` : "PDF, DOC, or DOCX · maximum 5 MB"}</small></label>
         <label>Portfolio link <span>(optional)</span><input type="url" value={portfolio} onChange={(event) => setPortfolio(event.target.value)} placeholder="https://your-portfolio.example" /></label>
       </div>
-      <section className="application-repositories">
-        <header><div><p className="repository-section-title">Repositories</p><small>Attach one or more projects to support your application.</small></div><span>{selectedRepositories.length} added</span></header>
-        <div className="repository-source">
-          <div className="repository-source-heading"><b>1</b><div><strong>Choose from your workspace</strong><small>Your existing repositories appear in this list.</small></div></div>
-          {availableRepositories.length ? <div className="repository-adder"><select id="application-repository" value={repositoryToAdd} onChange={(event) => setRepositoryToAdd(event.target.value)}><option value="">Choose a saved repository</option>{availableRepositories.map((repo) => <option key={repo.repository_id} value={repo.repository_id}>{repo.owner_name}/{repo.repository_name} · {repo.status.replaceAll("_", " ")}</option>)}</select><button type="button" className="secondary-button" onClick={addRepository} disabled={!repositoryToAdd}>Add</button></div> : <p className="repository-empty">All your saved repositories are already attached.</p>}
+      <section className="application-repositories compact-repositories">
+        <header><div><p className="repository-section-title">Repositories</p><small>Choose a saved project from the list or paste a new public GitHub URL.</small></div><span>{selectedRepositories.length} added</span></header>
+        <div className="repository-entry-row">
+          <input list="saved-repository-options" type="url" value={repositoryEntry} onChange={(event) => setRepositoryEntry(event.target.value)} placeholder="Choose or paste a GitHub repository URL" aria-label="Repository URL" />
+          <datalist id="saved-repository-options">{availableRepositories.map((repo) => <option key={repo.repository_id} value={repo.repository_url}>{repo.owner_name}/{repo.repository_name} · {repo.status.replaceAll("_", " ")}</option>)}</datalist>
+          <button type="button" className="secondary-button" onClick={() => void addRepositoryEntry()} disabled={addingRepository || !repositoryEntry.trim()}>{addingRepository ? "Adding…" : "Add"}</button>
         </div>
-        <div className="repository-divider"><span>or</span></div>
-        <div className="repository-source">
-          <div className="repository-source-heading"><b>2</b><div><strong>Add a new GitHub repository</strong><small>It will be saved and synchronized in the background.</small></div></div>
-          <div className="repository-url-adder"><input type="url" value={newRepositoryUrl} onChange={(event) => setNewRepositoryUrl(event.target.value)} placeholder="https://github.com/owner/repository" aria-label="New public GitHub repository URL" /><button type="button" className="secondary-button" onClick={() => void addNewRepository()} disabled={addingRepository || !newRepositoryUrl.trim()}>{addingRepository ? "Adding…" : "Add URL"}</button></div>
-        </div>
-        {selectedRepositories.length ? <div className="selected-repositories">{selectedRepositories.map((repo) => <span key={repo.repository_id}>{repo.owner_name}/{repo.repository_name}<em>{repo.status.replaceAll("_", " ")}</em><button type="button" aria-label={`Remove ${repo.repository_name}`} onClick={() => setIds((current) => current.filter((id) => id !== repo.repository_id))}>×</button></span>)}</div> : <p className="repository-empty">No repository attached yet.</p>}
+        <p className="repository-entry-hint">Start typing to find your saved repositories. A new public GitHub URL is saved and synchronized automatically.</p>
+        {selectedRepositories.length ? <div className="selected-repositories compact-selected-repositories">{selectedRepositories.map((repo) => <span key={repo.repository_id}>{repo.owner_name}/{repo.repository_name}<em>{repo.status.replaceAll("_", " ")}</em><button type="button" aria-label={`Remove ${repo.repository_name}`} onClick={() => setIds((current) => current.filter((id) => id !== repo.repository_id))}>×</button></span>)}</div> : <p className="repository-empty">No repository attached yet.</p>}
       </section>
       {applicationError && <div className="alert error">{applicationError}</div>}
       <button className="primary-button" disabled={applicationBusy || !cvFile || !ids.length}>{applicationBusy ? "Submitting…" : "Submit application"}</button>
