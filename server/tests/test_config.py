@@ -27,7 +27,7 @@ def test_development_settings_have_safe_operational_defaults():
     assert settings.app_environment is AppEnvironment.DEVELOPMENT
     assert settings.access_token_expire_minutes == 15
     assert settings.effective_celery_broker_url == settings.redis_url
-    assert settings.cors_origins == ["http://localhost:3000"]
+    assert settings.cors_origins == ["http://localhost:3000", "http://localhost:3001"]
 
 
 def test_production_rejects_development_jwt_secret():
@@ -79,6 +79,23 @@ def test_cors_origins_are_normalized():
         "http://localhost:3000",
         "https://inspectra.example",
     ]
+
+
+def test_development_allows_local_network_frontends():
+    settings = make_settings(app_environment="development")
+
+    assert settings.cors_origin_regex is not None
+    assert "10\\." in settings.cors_origin_regex
+
+
+def test_production_does_not_enable_local_network_cors_regex():
+    settings = make_settings(
+        app_environment="production",
+        jwt_secret="a-very-long-production-secret-that-is-not-the-default",
+        refresh_cookie_secure=True,
+    )
+
+    assert settings.cors_origin_regex is None
 
 
 def test_development_secret_constant_is_not_accepted_in_production():

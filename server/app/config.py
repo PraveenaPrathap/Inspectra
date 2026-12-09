@@ -83,7 +83,10 @@ class Settings(BaseSettings):
     ai_request_timeout_seconds: int = Field(default=60, ge=5, le=300)
     ai_max_input_tokens: int = Field(default=20_000, ge=1_000)
 
-    cors_allowed_origins: str = "http://localhost:3000"
+    # Next.js normally uses port 3000, but it switches to 3001 when another
+    # local dev server already occupies 3000.  Allow both local origins so a
+    # harmless port fallback does not turn API calls into browser CORS errors.
+    cors_allowed_origins: str = "http://localhost:3000,http://localhost:3001"
 
     @model_validator(mode="after")
     def validate_environment_safety(self) -> Self:
@@ -145,6 +148,19 @@ class Settings(BaseSettings):
             for origin in self.cors_allowed_origins.split(",")
             if origin.strip()
         ]
+
+    @property
+    def cors_origin_regex(self) -> str | None:
+        """Permit local-network Next.js dev URLs without loosening production CORS."""
+        if self.app_environment is not AppEnvironment.DEVELOPMENT:
+            return None
+        return (
+            r"^http://(?:localhost|127\.0\.0\.1|"
+            r"10\.(?:[0-9]{1,3}\.){2}[0-9]{1,3}|"
+            r"192\.168\.(?:[0-9]{1,3}\.)[0-9]{1,3}|"
+            r"172\.(?:1[6-9]|2[0-9]|3[0-1])\.(?:[0-9]{1,3}\.)[0-9]{1,3})"
+            r"(?::[0-9]{1,5})?$"
+        )
 
 
 @lru_cache

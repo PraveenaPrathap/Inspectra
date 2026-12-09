@@ -9,6 +9,12 @@ import { apiRequest, ApiError } from "@/lib/api";
 import type { AnalysisResult, ExplanationComparison, Repository, RepositoryList } from "@/lib/types";
 
 const score = (value: number | null) => value == null ? "—" : `${value.toFixed(2)}/100`;
+type CandidateApplication = {
+  application_id: string;
+  applicant: { name: string };
+  job: { title: string };
+  status: "submitted" | "under_review" | "interview_invited" | "rejected";
+};
 
 export default function AnalysesPage() {
   const router = useRouter();
@@ -19,6 +25,8 @@ export default function AnalysesPage() {
   const [history, setHistory] = useState<AnalysisResult[]>([]);
   const [explanation, setExplanation] = useState("");
   const [comparison, setComparison] = useState<ExplanationComparison | null>(null);
+  const [candidateApplication, setCandidateApplication] = useState<CandidateApplication | null>(null);
+  const [decisionBusy, setDecisionBusy] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const applicationId = typeof router.query.applicationId === "string" ? router.query.applicationId : "";
@@ -55,6 +63,12 @@ export default function AnalysesPage() {
 
   useEffect(() => { void load().catch((error) => setMessage(error instanceof Error ? error.message : "Repositories could not be loaded")); }, [load]);
   useEffect(() => { setMessage(""); void loadResult(selectedId); void loadHistory(selectedId); }, [selectedId, loadResult, loadHistory]);
+  useEffect(() => {
+    if (!candidateReview || !accessToken) { setCandidateApplication(null); return; }
+    void apiRequest<{ items: CandidateApplication[] }>("/opportunities/applications", {}, accessToken)
+      .then((response) => setCandidateApplication(response.items.find((item) => item.application_id === applicationId) ?? null))
+      .catch((error) => setMessage(error instanceof Error ? error.message : "Candidate details could not be loaded"));
+  }, [accessToken, applicationId, candidateReview]);
 
   async function runAnalysis() {
     if (!selected || !accessToken) return;
@@ -73,11 +87,22 @@ export default function AnalysesPage() {
     catch (error) { setMessage(error instanceof Error ? error.message : "Explanation comparison could not be started"); }
     finally { setBusy(false); }
   }
+  async function decideCandidate(decision: "interview_invited" | "rejected") {
+    if (!accessToken || !candidateApplication || candidateApplication.status !== "submitted") return;
+    setDecisionBusy(true); setMessage("");
+    try {
+      await apiRequest(`/opportunities/applications/${candidateApplication.application_id}/decision`, { method: "POST", body: JSON.stringify({ decision }) }, accessToken);
+      setCandidateApplication((current) => current ? { ...current, status: decision } : null);
+      setMessage(decision === "interview_invited" ? "Interview invitation sent to the candidate." : "Candidate was notified of the decision.");
+    } catch (error) { setMessage(error instanceof Error ? error.message : "Candidate decision could not be saved."); }
+    finally { setDecisionBusy(false); }
+  }
 
   if (loading) return <main className="boot-screen"><span className="spinner" />Loading analysis workspace…</main>;
 
   const analysisWorkspace = <main className="analysis-page">
     <header className="analysis-header"><div><Link href={candidateReview ? "/candidates" : "/"} className="back-button">← Back to {candidateReview ? "candidates" : "repositories"}</Link><p className="eyebrow">{candidateReview ? "Candidate evidence review" : "Analysis workspace"}</p><h1>{candidateReview ? "Candidate repository evidence" : "Repository analysis"}</h1><p className="subtle">{candidateReview ? "Only repositories submitted with this candidate application are available below." : "Scores are evidence-based indicators, not conclusive authorship or security judgments."}</p></div><Icon name="activity" size={34} /></header>
+    {candidateReview && candidateApplication && <section className="evidence-decision-bar"><div><span>Reviewing {candidateApplication.applicant.name}</span><p>Application for {candidateApplication.job.title}</p></div><div><span className={`application-status ${candidateApplication.status}`}>{candidateApplication.status.replaceAll("_", " ")}</span><button className="secondary-button" disabled={decisionBusy || candidateApplication.status !== "submitted"} onClick={() => void decideCandidate("rejected")}>Reject candidate</button><button className="primary-button" disabled={decisionBusy || candidateApplication.status !== "submitted"} onClick={() => void decideCandidate("interview_invited")}>{decisionBusy ? "Saving…" : "Invite to interview"}</button></div></section>}
     <section className="analysis-controls"><label>{candidateReview ? "Candidate repository" : "Ready repository"}<select value={selectedId} onChange={(event) => setSelectedId(event.target.value)}><option value="">Select a repository</option>{repositories.map((repository) => <option key={repository.repository_id} value={repository.repository_id}>{repository.owner_name}/{repository.repository_name}</option>)}</select></label><button className="primary-button" disabled={!selected || busy} onClick={() => void runAnalysis()}>{busy ? "Running analysis…" : result ? "View saved analysis" : "Run analysis"}</button></section>
     {message && <div className="alert error">{message}</div>}
     {!selected && <section className="empty-state"><h3>{candidateReview ? "No repository was attached" : "No ready repositories"}</h3><p>{candidateReview ? "This candidate did not attach a repository to their application." : "Collect repository evidence first, then return here to run analysis."}</p></section>}

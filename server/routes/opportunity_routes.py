@@ -9,6 +9,7 @@ from uuid import UUID, uuid4
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi.responses import FileResponse
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.database import get_db
@@ -100,15 +101,27 @@ def apply_to_opportunity(job_id: UUID, payload: JobApplicationRequest, current_u
     repositories = db.query(Repository).filter(Repository.public_id.in_(payload.repository_ids), Repository.user_id == current_user.user_id, Repository.deleted_at.is_(None)).all()
     if len(repositories) != len(set(payload.repository_ids)):
         raise HTTPException(status_code=422, detail="Select one or more of your own active repositories")
+    # Check first, so a repeat click receives a useful message instead of a
+    # database uniqueness error becoming an HTTP 500 response.
+    already_applied = db.query(JobApplication.id).filter(
+        JobApplication.job_id == job.id,
+        JobApplication.applicant_user_id == current_user.user_id,
+    ).first()
+    if already_applied:
+        raise HTTPException(status_code=409, detail="You have already applied for this opportunity")
+
     application = JobApplication(job_id=job.id, applicant_user_id=current_user.user_id, cv_url=payload.cv_url.strip(), portfolio_url=payload.portfolio_url.strip() if payload.portfolio_url else None, cover_note=payload.cover_note.strip() if payload.cover_note else None)
-    db.add(application); db.flush()
-    for repository in repositories:
-        db.add(ApplicationRepository(application_id=application.id, repository_id=repository.repository_id))
-    db.add(Notification(user_id=job.hr_user_id, notification_type="application_received", title="New opportunity application", message=f"{current_user.name} applied for {job.title}.", link="/recruiter"))
-    add_audit_event(db, action="opportunity.apply", outcome="success", actor_user=current_user, resource_type="application", resource_id=str(application.id), metadata={"job_id": str(job.id)})
-    try: db.commit()
-    except Exception as exc:
-        db.rollback(); raise HTTPException(status_code=409, detail="You have already applied for this opportunity") from exc
+    try:
+        db.add(application)
+        db.flush()
+        for repository in repositories:
+            db.add(ApplicationRepository(application_id=application.id, repository_id=repository.repository_id))
+        db.add(Notification(user_id=job.hr_user_id, notification_type="application_received", title="New opportunity application", message=f"{current_user.name} applied for {job.title}.", link="/recruiter"))
+        add_audit_event(db, action="opportunity.apply", outcome="success", actor_user=current_user, resource_type="application", resource_id=str(application.id), metadata={"job_id": str(job.id)})
+        db.commit()
+    except IntegrityError as exc:
+        db.rollback()
+        raise HTTPException(status_code=409, detail="You have already applied for this opportunity") from exc
     db.refresh(application)
     return application_response(application)
 

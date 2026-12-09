@@ -1,8 +1,9 @@
 import type { TokenResponse } from "@/lib/types";
 
-// Keep the local frontend and API on the same site so the Lax refresh cookie
-// is sent after a browser navigation (localhost:3000 -> localhost:8000).
-const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000/api/v1";
+// In local development, use Next.js as a same-origin proxy for FastAPI. This
+// works from localhost, 127.0.0.1, and a LAN URL without browser CORS issues;
+// it also preserves the existing /api/v1/auth refresh-cookie path.
+const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "/api/v1";
 
 export class ApiError extends Error {
   status: number;
