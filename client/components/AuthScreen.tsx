@@ -77,7 +77,14 @@ export function AuthScreen() {
 
     try {
       if (mode === "login") {
-        await login(formState.email, formState.password);
+        const signedInUser = await login(formState.email, formState.password);
+        await router.push(
+          signedInUser.role === "administrator"
+            ? "/admin"
+            : signedInUser.role === "reviewer"
+              ? "/recruiter"
+              : "/",
+        );
       } else {
         await register({
           name: formState.name,
@@ -85,8 +92,8 @@ export function AuthScreen() {
           password: formState.password,
           password_confirmation: formState.passwordConfirmation,
         });
+        await router.push("/");
       }
-      router.push("/");
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Unable to continue");
     } finally {

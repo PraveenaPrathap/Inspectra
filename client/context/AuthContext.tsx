@@ -15,7 +15,7 @@ type AuthValue = {
   user: User | null;
   accessToken: string | null;
   loading: boolean;
-  login: (email: string, password: string) => Promise<void>;
+  login: (email: string, password: string) => Promise<User>;
   register: (data: Registration) => Promise<void>;
   logout: () => Promise<void>;
 };
@@ -85,7 +85,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     user,
     accessToken,
     loading,
-    login: async (email, password) => acceptSession(await loginRequest(email, password)),
+    login: async (email, password) => {
+      const response = await loginRequest(email, password);
+      acceptSession(response);
+      return response.user;
+    },
     register: async (data) => acceptSession(await apiRequest<TokenResponse>("/auth/register", {
       method: "POST",
       body: JSON.stringify(data),
