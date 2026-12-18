@@ -22,6 +22,6 @@ export function DeveloperSidebar({ active }: { active: DeveloperSection }) {
       <Link href="/notifications" className={linkClass("notifications")}><Icon name="check" />Notifications<small>Application updates</small></Link>
     </nav>
     <div className="sidebar-note"><Icon name="check" size={17} /><p><strong>Evidence-first</strong>Every saved result is tied to repository evidence.</p></div>
-    <div className="profile"><span>{user.name.slice(0, 1).toUpperCase()}</span><p><strong>{user.name}</strong><small>Common user</small></p><div className="profile-actions"><Link href="/account" className="secondary-button"><Icon name="shield" size={18} />Account</Link><button onClick={() => void logout()} title="Sign out"><Icon name="logout" size={18} /></button></div></div>
+    <div className="profile"><span>{user.name.slice(0, 1).toUpperCase()}</span><p><strong>{user.name}</strong><small>Common user</small></p><div className="profile-actions">{/* Account link is temporarily hidden until the account workspace is completed. */}<button onClick={() => void logout()} title="Sign out"><Icon name="logout" size={18} /></button></div></div>
   </aside>;
 }

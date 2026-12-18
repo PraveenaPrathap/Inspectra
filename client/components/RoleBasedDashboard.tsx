@@ -19,7 +19,7 @@ function DashboardCard({ title, value, note }: { title: string; value: string; n
 }
 
 function SidebarProfile({ name, role, onLogout }: { name: string; role: string; onLogout: () => void }) {
-  return <div className="profile"><span>{name.slice(0, 1).toUpperCase()}</span><p><strong>{name}</strong><small>{role === "reviewer" ? "HR reviewer" : role}</small></p><div className="profile-actions"><Link href="/account" className="secondary-button"><Icon name="shield" size={18} />Account</Link><button onClick={onLogout} title="Sign out"><Icon name="logout" size={18} /></button></div></div>;
+  return <div className="profile"><span>{name.slice(0, 1).toUpperCase()}</span><p><strong>{name}</strong><small>{role === "reviewer" ? "HR reviewer" : role}</small></p><div className="profile-actions">{/* Account link is temporarily hidden until the account workspace is completed. */}<button onClick={onLogout} title="Sign out"><Icon name="logout" size={18} /></button></div></div>;
 }
 
 function RoleBanner({ role }: { role: string }) {
