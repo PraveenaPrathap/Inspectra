@@ -8,6 +8,12 @@ from app.models import AnalysisResult, ExplanationComparison, Finding, GitHubDat
 from app.schemas import ExplanationComparisonRequest
 from services.auth_service import get_current_user
 from services.authorization_service import get_authorized_repository
+from services.ai_insight_service import (
+    AIInsightGenerationError,
+    AIInsightUnavailableError,
+    build_evidence_context,
+    generate_ai_insight,
+)
 from services.code_quality_service import evaluate_code_quality
 from services.contribution_service import evaluate_contribution
 from services.explanation_service import compare_explanation
@@ -221,6 +227,62 @@ def get_analysis_result(
             detail="Analysis results not found",
         )
     return analysis_response(analysis, repo.public_id)
+
+
+@router.post("/{repository_id}/ai-insight")
+def generate_analysis_ai_insight(
+    repository_id: UUID,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Generate an optional advisory explanation for an existing analysis.
+
+    Scores and findings are already persisted before this endpoint is called;
+    the AI response is deliberately unable to alter them.
+    """
+    repo = get_authorized_repository(repository_id, current_user, db)
+    analysis = (
+        db.query(AnalysisResult)
+        .filter(
+            AnalysisResult.repository_id == repo.repository_id,
+            AnalysisResult.snapshot_id == (
+                repo.latest_snapshot_id if repo.latest_snapshot_id else None
+            ),
+        )
+        .first()
+    )
+    if not analysis:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Run repository analysis before generating an AI insight",
+        )
+
+    try:
+        context = build_evidence_context(repo, analysis, repo.latest_snapshot)
+        insight = generate_ai_insight(context)
+    except AIInsightUnavailableError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="AI insight is not configured. Check the server AI settings.",
+        ) from exc
+    except AIInsightGenerationError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail=str(exc),
+        ) from exc
+    except Exception as exc:
+        # A malformed legacy record must not crash the API proxy.
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail="AI insight could not be prepared for this analysis. Run the analysis again and retry.",
+        ) from exc
+
+    return {
+        "analysis_id": analysis.analysis_id,
+        "repository_id": str(repo.public_id),
+        "snapshot_id": str(analysis.snapshot_id) if analysis.snapshot_id else None,
+        "insight": insight.as_dict(),
+    }
 
 
 @router.get("/{repository_id}/history")

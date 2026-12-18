@@ -79,6 +79,7 @@ class Settings(BaseSettings):
     ai_enabled: bool = False
     ai_provider: str | None = None
     ai_model: str | None = None
+    ai_fallback_model: str | None = "gemini-3.5-flash-lite"
     ai_api_key: SecretStr | None = None
     ai_request_timeout_seconds: int = Field(default=60, ge=5, le=300)
     ai_max_input_tokens: int = Field(default=20_000, ge=1_000)

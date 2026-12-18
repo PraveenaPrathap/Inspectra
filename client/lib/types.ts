@@ -112,6 +112,16 @@ export type AnalysisResult = {
 
 export type ExplanationComparison = { comparison_id: number; commit_sha: string | null; results: { statement: string; status: string; evidence: string }[]; limitations: string[]; };
 
+export type AIInsight = {
+  summary: string;
+  strengths: string[];
+  risks: string[];
+  next_steps: string[];
+  disclaimer: string;
+  provider: string;
+  model: string;
+};
+
 export type ReportContent = {
   evidence: { repository_url: string; repository_name: string; owner_name: string; default_branch: string | null; commit_sha: string | null; collected_at: string | null; };
   scores: { final: number | null; contribution: number | null; code_quality: number | null; security: number | null; risk_level: string | null; };

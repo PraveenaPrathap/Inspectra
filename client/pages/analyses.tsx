@@ -6,7 +6,7 @@ import { Icon } from "@/components/Icons";
 import { DeveloperSidebar } from "@/components/DeveloperSidebar";
 import { useAuth } from "@/context/AuthContext";
 import { apiRequest, ApiError } from "@/lib/api";
-import type { AnalysisResult, ExplanationComparison, Repository, RepositoryList } from "@/lib/types";
+import type { AIInsight, AnalysisResult, ExplanationComparison, Repository, RepositoryList } from "@/lib/types";
 
 const score = (value: number | null) => value == null ? "—" : `${value.toFixed(2)}/100`;
 type CandidateApplication = {
@@ -25,6 +25,8 @@ export default function AnalysesPage() {
   const [history, setHistory] = useState<AnalysisResult[]>([]);
   const [explanation, setExplanation] = useState("");
   const [comparison, setComparison] = useState<ExplanationComparison | null>(null);
+  const [aiInsight, setAiInsight] = useState<AIInsight | null>(null);
+  const [aiBusy, setAiBusy] = useState(false);
   const [candidateApplication, setCandidateApplication] = useState<CandidateApplication | null>(null);
   const [decisionBusy, setDecisionBusy] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -62,7 +64,7 @@ export default function AnalysesPage() {
   }, [accessToken]);
 
   useEffect(() => { void load().catch((error) => setMessage(error instanceof Error ? error.message : "Repositories could not be loaded")); }, [load]);
-  useEffect(() => { setMessage(""); void loadResult(selectedId); void loadHistory(selectedId); }, [selectedId, loadResult, loadHistory]);
+  useEffect(() => { setMessage(""); setAiInsight(null); void loadResult(selectedId); void loadHistory(selectedId); }, [selectedId, loadResult, loadHistory]);
   useEffect(() => {
     if (!candidateReview || !accessToken) { setCandidateApplication(null); return; }
     void apiRequest<{ items: CandidateApplication[] }>("/opportunities/applications", {}, accessToken)
@@ -86,6 +88,15 @@ export default function AnalysesPage() {
     try { setComparison(await apiRequest<ExplanationComparison>(`/analysis/${selected.repository_id}/explanation`, { method: "POST", body: JSON.stringify({ explanation }) }, accessToken)); }
     catch (error) { setMessage(error instanceof Error ? error.message : "Explanation comparison could not be started"); }
     finally { setBusy(false); }
+  }
+  async function generateAiInsight() {
+    if (!selected || !accessToken || !result) return;
+    setAiBusy(true); setMessage("");
+    try {
+      const response = await apiRequest<{ insight: AIInsight }>(`/analysis/${selected.repository_id}/ai-insight`, { method: "POST" }, accessToken);
+      setAiInsight(response.insight);
+    } catch (error) { setMessage(error instanceof Error ? error.message : "AI insight could not be generated"); }
+    finally { setAiBusy(false); }
   }
   async function decideCandidate(decision: "interview_invited" | "rejected") {
     if (!accessToken || !candidateApplication || candidateApplication.status !== "submitted") return;
@@ -112,8 +123,9 @@ export default function AnalysesPage() {
       {history.length > 1 && <section className="analysis-panel history-panel"><h2>Analysis history</h2><div>{history.map((item) => <button key={item.analysis_id} className={item.analysis_id === result.analysis_id ? "active" : ""} onClick={() => setResult(item)}><strong>{item.commit_sha?.slice(0, 10) ?? "Legacy"}</strong><span>{score(item.final_score)} · {item.risk_level}</span></button>)}</div></section>}
       {result.scoring?.critical_security_override && <div className="alert error">Critical-security override is active: the risk level is Critical regardless of the numeric final score.</div>}
       {limitations.length > 0 && <section className="analysis-panel limitations-panel"><h2>Coverage and limitations</h2><ul>{limitations.map((item, index) => <li key={`${item}-${index}`}>{item}</li>)}</ul></section>}
-      <section className="analysis-panel explanation-panel"><h2>Project explanation comparison</h2><p className="subtle">Describe what the project does. Inspectra compares statements with this exact repository snapshot; it is advisory only.</p><textarea value={explanation} onChange={(event) => setExplanation(event.target.value)} placeholder="Describe the technologies, features, and structure of this project…" /><button className="secondary-button" disabled={busy || explanation.trim().length < 20} onClick={() => void compareExplanation()}>Compare explanation</button>{comparison && <div className="comparison-list">{comparison.results.map((item, index) => <article key={`${item.statement}-${index}`}><span className={`comparison-${item.status}`}>{item.status.replaceAll("_", " ")}</span><strong>{item.statement}</strong><p>{item.evidence}</p></article>)}</div>}</section>
       <section className="analysis-panel"><h2>Findings and recommendations</h2>{result.findings.length ? <div className="finding-list">{result.findings.map((finding) => <article key={finding.finding_id}><span className={`severity ${finding.severity}`}>{finding.severity}</span><div><small>{finding.category?.replaceAll("_", " ")}</small><h3>{finding.title}</h3><p>{finding.description}</p><strong>Recommendation: </strong><p className="recommendation">{finding.recommendation}</p></div></article>)}</div> : <p className="subtle">No findings were recorded for this analysis.</p>}</section>
+      <section className="analysis-panel ai-insight-panel"><div className="ai-insight-heading"><div><p className="eyebrow">AI-assisted advisory insight</p><h2>Evidence summary</h2><p className="subtle">Uses only the calculated scores, findings, and selected public metadata. It never changes your score.</p></div><button className="primary-button" disabled={aiBusy} onClick={() => void generateAiInsight()}>{aiBusy ? "Generating insight…" : aiInsight ? "Generate again" : "Generate AI insight"}</button></div>{aiInsight && <div className="ai-insight-content"><article className="ai-summary-card"><span className="ai-summary-icon" aria-hidden="true">✦</span><div><span className="ai-card-label">Assessment overview</span><p className="ai-summary">{aiInsight.summary}</p></div></article><div className="ai-insight-grid"><article className="ai-insight-card strength-card"><header><span aria-hidden="true">✓</span><h3>Strengths</h3></header>{aiInsight.strengths.length ? <ul>{aiInsight.strengths.map((item, index) => <li key={`strength-${index}`}>{item}</li>)}</ul> : <p>No strengths were identified from the available evidence.</p>}</article><article className="ai-insight-card risk-card"><header><span aria-hidden="true">!</span><h3>Risks to review</h3></header>{aiInsight.risks.length ? <ul>{aiInsight.risks.map((item, index) => <li key={`risk-${index}`}>{item}</li>)}</ul> : <p>No additional risks were identified from the available evidence.</p>}</article><article className="ai-insight-card next-card"><header><span aria-hidden="true">→</span><h3>Suggested next steps</h3></header>{aiInsight.next_steps.length ? <ul>{aiInsight.next_steps.map((item, index) => <li key={`next-${index}`}>{item}</li>)}</ul> : <p>Review the findings and recommendations above.</p>}</article></div><p className="ai-disclaimer"><span aria-hidden="true">ⓘ</span>{aiInsight.disclaimer}</p></div>}</section>
+      <section className="analysis-panel explanation-panel"><h2>Project explanation comparison</h2><p className="subtle">Describe what the project does. Inspectra compares statements with this exact repository snapshot; it is advisory only.</p><textarea value={explanation} onChange={(event) => setExplanation(event.target.value)} placeholder="Describe the technologies, features, and structure of this project…" /><button className="secondary-button" disabled={busy || explanation.trim().length < 20} onClick={() => void compareExplanation()}>Compare explanation</button>{comparison && <div className="comparison-list">{comparison.results.map((item, index) => <article key={`${item.statement}-${index}`}><span className={`comparison-${item.status}`}>{item.status.replaceAll("_", " ")}</span><strong>{item.statement}</strong><p>{item.evidence}</p></article>)}</div>}</section>
     </>}
   </main>;
 
